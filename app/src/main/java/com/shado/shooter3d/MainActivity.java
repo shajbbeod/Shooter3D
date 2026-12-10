@@ -18,13 +18,50 @@ public class MainActivity extends Activity{
  public void onSurfaceCreated(GL10 g,javax.microedition.khronos.egl.EGLConfig e){GLES20.glClearColor(.4f,.65f,.86f,1);GLES20.glEnable(2929);c=new C();}public void onSurfaceChanged(GL10 g,int w,int h){GLES20.glViewport(0,0,w,h);Matrix.perspectiveM(pr,0,68,(float)w/Math.max(1,h),.1f,100);}
  void d(float a,float b,float cc,float sx,float sy,float sz,float red,float green,float blue){Matrix.setIdentityM(m,0);Matrix.translateM(m,0,a,b,cc);Matrix.scaleM(m,0,sx,sy,sz);Matrix.multiplyMM(q,0,v,0,m,0);Matrix.multiplyMM(q,0,pr,0,q,0);c.draw(q,red,green,blue);}
  public void onDrawFrame(GL10 g){GLES20.glClear(16640);float an=(float)Math.toRadians(yaw),fx=(float)Math.sin(an),fz=(float)Math.cos(an);x+=(fx*mz+(float)Math.cos(an)*mx)*.075f;z+=(fz*mz-(float)Math.sin(an)*mx)*.075f;x=Math.max(-16,Math.min(16,x));z=Math.max(-16,Math.min(16,z));float cp=(float)Math.cos(Math.toRadians(pitch)),sp=(float)Math.sin(Math.toRadians(pitch));Matrix.setLookAtM(v,0,x,1.65f,z,x+fx*cp,1.65f+sp,z+fz*cp,0,1,0);
- d(0,-.2f,-5,38,.35f,42,.32f,.35f,.36f);d(0,2,-25,38,4,.7f,.55f,.53f,.47f);d(-19,2,-5,.7f,4,42,.48f,.49f,.46f);d(19,2,-5,.7f,4,42,.48f,.49f,.46f);
- d(-8,2,-14,10,4.5f,4,.63f,.61f,.54f);d(7,2,-17,12,4.5f,4,.57f,.58f,.55f);d(-8,3,-11.8f,9.8f,.6f,.1f,.6f,.25f,.22f);
- d(-1,4,-12,3.5f,4.4f,3,.48f,.5f,.48f);d(-1,6.5f,-12,5,.2f,4,.23f,.26f,.27f);
- d(-14,1.3f,1,4,2.6f,7,.08f,.29f,.52f);d(-8,.8f,-2,3.5f,1.6f,2.4f,.4f,.25f,.14f);d(5,.8f,-4,3.5f,1.6f,2.4f,.43f,.44f,.4f);d(0,.65f,-2,4,1.3f,.8f,.58f,.59f,.55f);
- for(int i=0;i<4;i++){float a=-5+i*4;d(a,.8f,-8,2,1.6f,1.8f,.4f,.25f,.13f);d(a,.8f,-8.95f,1.8f,.1f,.08f,.65f,.46f,.23f);}
- d(3,.65f,-5,.8f,1.3f,.8f,.62f,.15f,.12f);d(4,.65f,-5,.8f,1.3f,.8f,.12f,.27f,.5f);d(13,2,-17,.3f,4,.3f,.35f,.24f,.12f);d(13,4.5f,-17,2.5f,.7f,2.5f,.18f,.4f,.2f);
-// Open training arena: movement and exploration only.
+ // ZONA URBANA: escenario compacto de calles y edificios.
+ d(0,-.25f,-5,36,.35f,42,.22f,.24f,.26f); // suelo asfaltado
+ d(0,-.02f,-5,9,.04f,40,.12f,.13f,.14f); // calzada central
+ d(-7,.02f,-5,3,.12f,40,.48f,.47f,.42f); d(7,.02f,-5,3,.12f,40,.48f,.47f,.42f); // aceras
+ // Líneas viales
+ for(int i=0;i<8;i++){d(0,.015f,-22+i*4,.12f,.025f,1.5f,.88f,.78f,.35f);}
+ // Fachadas del lado izquierdo
+ d(-13,2.4f,-5,7,4.8f,9,.53f,.51f,.46f);
+ d(-13,2.4f,-16,7,4.8f,8,.48f,.51f,.54f);
+ d(-13,5.05f,-5,7.2f,.25f,9.2f,.28f,.3f,.31f);
+ d(-13,5.05f,-16,7.2f,.25f,8.2f,.28f,.3f,.31f);
+ // Ventanas y puertas izquierda
+ for(int j=0;j<2;j++){float zz=-7-j*11;for(int i=0;i<3;i++){float xx=-15+i*2;d(xx,3.1f,zz,1.15f,1.15f,.12f,.12f,.22f,.29f);d(xx,3.1f,zz-.09f,1.28f,.09f,.08f,.68f,.69f,.64f);}}
+ d(-13,1.15f,-.42f,1.7f,2.3f,.16f,.25f,.2f,.16f);
+ // Edificios del lado derecho
+ d(13,2.6f,-7,7,5.2f,10,.62f,.59f,.52f);
+ d(13,2.4f,-18,7,4.8f,8,.48f,.49f,.5f);
+ d(13,5.35f,-7,7.2f,.25f,10.2f,.3f,.31f,.32f);
+ d(13,4.95f,-18,7.2f,.25f,8.2f,.3f,.31f,.32f);
+ for(int j=0;j<2;j++){float zz=-8-j*10;for(int i=0;i<3;i++){float xx=11+i*2;d(xx,3.15f,zz,1.1f,1.25f,.12f,.1f,.2f,.27f);d(xx,3.15f,zz-.08f,1.22f,.08f,.08f,.7f,.68f,.61f);}}
+ d(13,1.15f,-1.85f,1.8f,2.3f,.16f,.24f,.2f,.16f);
+ // Edificio bajo al fondo, con escaparates
+ d(0,2.1f,-24,12,4.2f,2,.56f,.54f,.49f);
+ d(-3,1.35f,-22.88f,3.2f,2.5f,.12f,.12f,.24f,.29f);
+ d(3,1.35f,-22.88f,3.2f,2.5f,.12f,.12f,.24f,.29f);
+ // Contenedor rojo y cajas en una esquina
+ d(-8,.85f,-5,3.3f,1.7f,5.8f,.55f,.12f,.09f);
+ for(int i=0;i<5;i++){d(-9.55f+i*.65f,.85f,-8, .045f,1.55f,.05f,.72f,.3f,.2f);}
+ d(-5.2f,.65f,-10,1.6f,1.3f,1.5f,.39f,.25f,.13f);
+ d(-5.2f,1.35f,-10,1.5f,.08f,1.4f,.56f,.39f,.2f);
+ // Vehículo estacionado, hecho con volúmenes simples
+ d(8,.75f,-3,2.3f,1.05f,4.2f,.72f,.74f,.72f);
+ d(8,1.45f,-3.1f,1.85f,.65f,2.25f,.23f,.34f,.4f);
+ d(6.82f,.35f,-4.2f,.38f,.42f,.65f,.07f,.07f,.08f);d(9.18f,.35f,-4.2f,.38f,.42f,.65f,.07f,.07f,.08f);
+ d(6.82f,.35f,-1.8f,.38f,.42f,.65f,.07f,.07f,.08f);d(9.18f,.35f,-1.8f,.38f,.42f,.65f,.07f,.07f,.08f);
+ // Barreras y mobiliario urbano
+ d(-2,.55f,-6,2.4f,1.1f,.45f,.58f,.57f,.52f);
+ d(2,.55f,-15,2.4f,1.1f,.45f,.58f,.57f,.52f);
+ d(9,.5f,-12,1.3f,1,.8f,.4f,.25f,.13f);
+ // Farolas
+ for(int i=0;i<3;i++){float zz=-4-i*8;d(-5,.0f,zz,.09f,3.4f,.09f,.16f,.17f,.18f);d(-4.5f,3.3f,zz,.75f,.1f,.12f,.95f,.82f,.48f);d(5,.0f,zz-3,.09f,3.4f,.09f,.16f,.17f,.18f);d(4.5f,3.3f,zz-3,.75f,.1f,.12f,.95f,.82f,.48f);}
+ // Delimitación exterior de la zona
+ d(0,1.5f,-26,36,3,.5f,.32f,.34f,.35f);d(-18,1.5f,-5,.5f,3,42,.32f,.34f,.35f);d(18,1.5f,-5,.5f,3,42,.32f,.34f,.35f);
+ // Open training arena: movement and exploration only.
  }}
  static class C{FloatBuffer b;int p,a,u,col;static float[] V={-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f,-.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,.5f};C(){ByteBuffer bb=ByteBuffer.allocateDirect(V.length*4).order(ByteOrder.nativeOrder());b=bb.asFloatBuffer();b.put(V).position(0);String vs="attribute vec4 a;uniform mat4 u;void main(){gl_Position=u*a;}";String fs="precision mediump float;uniform vec4 c;void main(){gl_FragColor=c;}";int s=sh(35633,vs),t=sh(35632,fs);p=GLES20.glCreateProgram();GLES20.glAttachShader(p,s);GLES20.glAttachShader(p,t);GLES20.glLinkProgram(p);a=GLES20.glGetAttribLocation(p,"a");u=GLES20.glGetUniformLocation(p,"u");col=GLES20.glGetUniformLocation(p,"c");}int sh(int t,String s){int n=GLES20.glCreateShader(t);GLES20.glShaderSource(n,s);GLES20.glCompileShader(n);return n;}void draw(float[] m,float r,float g,float bl){GLES20.glUseProgram(p);GLES20.glEnableVertexAttribArray(a);GLES20.glVertexAttribPointer(a,3, GLES20.GL_FLOAT,false,12,b);GLES20.glUniformMatrix4fv(u,1,false,m,0);GLES20.glUniform4f(col,r,g,bl,1);GLES20.glDrawArrays(4,0,36);GLES20.glDisableVertexAttribArray(a);}}
 }
