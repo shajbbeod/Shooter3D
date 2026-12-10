@@ -1,5 +1,5 @@
 package com.shado.shooter3d;
-import android.app.*;import android.os.*;import android.view.*;import android.view.WindowManager;import android.opengl.*;import android.widget.*;import android.graphics.*;import android.content.*;import java.nio.*;import javax.microedition.khronos.egl.*;import javax.microedition.khronos.opengles.*;
+import android.app.*;import android.os.*;import android.view.*;import android.view.WindowManager;import android.opengl.*;import android.widget.*;import android.graphics.Paint;import android.graphics.Typeface;import android.graphics.Color;import android.content.*;import java.nio.*;import javax.microedition.khronos.egl.*;import javax.microedition.khronos.opengles.*;
 public class MainActivity extends Activity{
  public void onCreate(Bundle b){super.onCreate(b);getWindow().setFlags(1024,1024);FrameLayout f=new FrameLayout(this);f.addView(new Game(this));f.addView(new Hud(this));setContentView(f);}
  static class Hud extends View{Paint p=new Paint(3);Hud(Context c){super(c);setLayerType(1,null);}void box(Canvas c,float a,float b,float d,float e){p.setColor(0xcc081321);c.drawRoundRect(a,b,d,e,10,10,p);}void t(Canvas c,String s,float x,float y,int z,int color){p.setColor(color);p.setTextSize(z);p.setTypeface(Typeface.DEFAULT_BOLD);p.setShadowLayer(3,1,2,Color.BLACK);c.drawText(s,x,y,p);p.clearShadowLayer();}
@@ -24,6 +24,14 @@ public class MainActivity extends Activity{
  d(-14,1.3f,1,4,2.6f,7,.08f,.29f,.52f);d(-8,.8f,-2,3.5f,1.6f,2.4f,.4f,.25f,.14f);d(5,.8f,-4,3.5f,1.6f,2.4f,.43f,.44f,.4f);d(0,.65f,-2,4,1.3f,.8f,.58f,.59f,.55f);
  for(int i=0;i<4;i++){float a=-5+i*4;d(a,.8f,-8,2,1.6f,1.8f,.4f,.25f,.13f);d(a,.8f,-8.95f,1.8f,.1f,.08f,.65f,.46f,.23f);}
  d(3,.65f,-5,.8f,1.3f,.8f,.62f,.15f,.12f);d(4,.65f,-5,.8f,1.3f,.8f,.12f,.27f,.5f);d(13,2,-17,.3f,4,.3f,.35f,.24f,.12f);d(13,4.5f,-17,2.5f,.7f,2.5f,.18f,.4f,.2f);
+// Practice targets: three stylized training mannequins on the far firing line
+for(int i=0;i<3;i++){float tx=-6+i*6;d(tx,1.05f,-10,0.72f,1.35f,0.42f,.16f,.24f,.29f);d(tx,2.05f,-10,0.62f,0.62f,0.55f,.72f,.35f,.25f);d(tx,2.8f,-10,0.48f,0.48f,0.48f,.78f,.69f,.55f);d(tx,2.08f,-9.72f,0.18f,0.18f,0.08f,.92f,.18f,.12f);}
+// First-person training rifle silhouette built from simple 3D parts
+float gx=x+fx*.95f+(float)Math.cos(an)*.34f,gz=z+fz*.95f-(float)Math.sin(an)*.34f;
+d(gx,1.18f,gz,.20f,.22f,.88f,.10f,.12f,.14f);
+d(gx,1.30f,gz-.12f,.14f,.12f,.72f,.25f,.28f,.29f);
+d(gx,1.03f,gz+.12f,.18f,.36f,.22f,.12f,.14f,.15f);
+d(gx,1.38f,gz-.40f,.07f,.07f,.34f,.06f,.07f,.08f);
  }}
  static class C{FloatBuffer b;int p,a,u,col;static float[] V={-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f,-.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,.5f};C(){ByteBuffer bb=ByteBuffer.allocateDirect(V.length*4).order(ByteOrder.nativeOrder());b=bb.asFloatBuffer();b.put(V).position(0);String vs="attribute vec4 a;uniform mat4 u;void main(){gl_Position=u*a;}";String fs="precision mediump float;uniform vec4 c;void main(){gl_FragColor=c;}";int s=sh(35633,vs),t=sh(35632,fs);p=GLES20.glCreateProgram();GLES20.glAttachShader(p,s);GLES20.glAttachShader(p,t);GLES20.glLinkProgram(p);a=GLES20.glGetAttribLocation(p,"a");u=GLES20.glGetUniformLocation(p,"u");col=GLES20.glGetUniformLocation(p,"c");}int sh(int t,String s){int n=GLES20.glCreateShader(t);GLES20.glShaderSource(n,s);GLES20.glCompileShader(n);return n;}void draw(float[] m,float r,float g,float bl){GLES20.glUseProgram(p);GLES20.glEnableVertexAttribArray(a);GLES20.glVertexAttribPointer(a,3, GLES20.GL_FLOAT,false,12,b);GLES20.glUniformMatrix4fv(u,1,false,m,0);GLES20.glUniform4f(col,r,g,bl,1);GLES20.glDrawArrays(4,0,36);GLES20.glDisableVertexAttribArray(a);}}
 }
