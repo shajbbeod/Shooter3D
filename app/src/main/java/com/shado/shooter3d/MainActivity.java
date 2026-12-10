@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        GameView game = new GameView();
+        GameView game = new GameView(this);
         FrameLayout root = new FrameLayout(this);
         root.addView(game);
         TextView title = new TextView(this);
@@ -50,8 +50,8 @@ public class MainActivity extends Activity {
         float leftX, leftY, rightX, rightY;
         boolean leftActive, rightActive;
         float lastRightX, lastRightY;
-        GameView() {
-            super(MainActivity.this);
+        GameView(Activity context) {
+            super(context);
             setEGLContextClientVersion(2);
             renderer = new ArenaRenderer();
             setRenderer(renderer);
