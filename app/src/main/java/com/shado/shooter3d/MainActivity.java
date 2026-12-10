@@ -1,174 +1,29 @@
 package com.shado.shooter3d;
-
-import android.app.Activity;
-import android.os.Bundle;
-import android.view.MotionEvent;
-import android.view.View;
-import android.view.WindowManager;
-import android.opengl.GLSurfaceView;
-import android.opengl.GLES20;
-import android.opengl.Matrix;
-import android.widget.FrameLayout;
-import android.widget.TextView;
-import android.graphics.Color;
-import android.view.Gravity;
-
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.FloatBuffer;
-import javax.microedition.khronos.egl.EGLConfig;
-import javax.microedition.khronos.opengles.GL10;
-
-public class MainActivity extends Activity {
-    @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        GameView game = new GameView(this);
-        FrameLayout root = new FrameLayout(this);
-        root.addView(game);
-        TextView title = new TextView(this);
-        title.setText("SHOOTER3D  •  CAMPO DE PRUEBAS");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(14);
-        title.setShadowLayer(4, 1, 1, Color.BLACK);
-        FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        top.topMargin = 18;
-        root.addView(title, top);
-        TextView help = new TextView(this);
-        help.setText("IZQUIERDA: MOVER     •     DERECHA: MIRAR");
-        help.setTextColor(Color.WHITE);
-        help.setTextSize(11);
-        help.setShadowLayer(4, 1, 1, Color.BLACK);
-        FrameLayout.LayoutParams bottom = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        bottom.bottomMargin = 16;
-        root.addView(help, bottom);
-        setContentView(root);
-    }
-
-    static class GameView extends GLSurfaceView {
-        final ArenaRenderer renderer;
-        float leftX, leftY, rightX, rightY;
-        boolean leftActive, rightActive;
-        float lastRightX, lastRightY;
-        GameView(Activity context) {
-            super(context);
-            setEGLContextClientVersion(2);
-            renderer = new ArenaRenderer();
-            setRenderer(renderer);
-            setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
-        }
-        @Override public boolean onTouchEvent(MotionEvent e) {
-            int action = e.getActionMasked();
-            int index = e.getActionIndex();
-            float x = e.getX(index), y = e.getY(index);
-            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
-                if (x < getWidth() * 0.5f && !leftActive) {
-                    leftActive = true; leftX = x; leftY = y;
-                } else {
-                    rightActive = true; lastRightX = x; lastRightY = y;
-                }
-            } else if (action == MotionEvent.ACTION_MOVE) {
-                for (int i = 0; i < e.getPointerCount(); i++) {
-                    float px = e.getX(i), py = e.getY(i);
-                    if (px < getWidth() * 0.52f && leftActive) {
-                        renderer.setMove((px-leftX)/Math.max(1f,getWidth()*0.12f), (leftY-py)/Math.max(1f,getHeight()*0.13f));
-                    } else if (rightActive) {
-                        float dx = px-lastRightX, dy = py-lastRightY;
-                        renderer.look(dx * 0.16f, dy * 0.12f);
-                        lastRightX = px; lastRightY = py;
-                    }
-                }
-            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_CANCEL) {
-                if (x < getWidth()*0.55f) { leftActive=false; renderer.setMove(0,0); }
-                else rightActive=false;
-            }
-            return true;
-        }
-    }
-
-    static class ArenaRenderer implements GLSurfaceView.Renderer {
-        private final float[] projection = new float[16], view = new float[16], model = new float[16], mvp = new float[16];
-        private Cube cube;
-        private volatile float moveX, moveZ;
-        private float px=0, py=1.65f, pz=7.5f, yaw=180f, pitch=0f;
-        void setMove(float x, float z) { moveX=Math.max(-1,Math.min(1,x)); moveZ=Math.max(-1,Math.min(1,z)); }
-        void look(float dx,float dy) { yaw += dx; pitch=Math.max(-55,Math.min(55,pitch+dy)); }
-        @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-            GLES20.glClearColor(0.34f,0.49f,0.59f,1f);
-            GLES20.glEnable(GLES20.GL_DEPTH_TEST);
-            cube = new Cube();
-        }
-        @Override public void onSurfaceChanged(GL10 gl,int w,int h) {
-            GLES20.glViewport(0,0,w,h);
-            Matrix.perspectiveM(projection,0,68f,(float)w/Math.max(1,h),0.1f,100f);
-        }
-        @Override public void onDrawFrame(GL10 gl) {
-            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
-            float a=(float)Math.toRadians(yaw);
-            float forwardX=(float)Math.sin(a), forwardZ=(float)Math.cos(a);
-            float rightX=(float)Math.cos(a), rightZ=-(float)Math.sin(a);
-            px += (forwardX*moveZ + rightX*moveX)*0.085f;
-            pz += (forwardZ*moveZ + rightZ*moveX)*0.085f;
-            px=Math.max(-13,Math.min(13,px)); pz=Math.max(-13,Math.min(13,pz));
-            float lookYaw=(float)Math.toRadians(yaw), lookPitch=(float)Math.toRadians(pitch);
-            float lx=(float)Math.sin(lookYaw)*(float)Math.cos(lookPitch);
-            float ly=(float)Math.sin(lookPitch);
-            float lz=(float)Math.cos(lookYaw)*(float)Math.cos(lookPitch);
-            Matrix.setLookAtM(view,0,px,py,pz,px+lx,py+ly,pz+lz,0,1,0);
-            draw(0,-0.2f,0,30,0.3f,30,0.27f,0.31f,0.34f);
-            draw(0,1.2f,-15,30,2.5f,0.4f,0.38f,0.42f,0.44f);
-            draw(-15,1.2f,0,0.4f,2.5f,30,0.38f,0.42f,0.44f);
-            draw(15,1.2f,0,0.4f,2.5f,30,0.38f,0.42f,0.44f);
-            draw(-5,0.8f,-4,3,1.6f,2,0.22f,0.34f,0.37f);
-            draw(4,0.6f,-7,2,1.2f,3,0.48f,0.40f,0.28f);
-            draw(0,1.1f,1,1.5f,2.2f,1.5f,0.28f,0.39f,0.32f);
-            draw(-8,0.5f,5,2.5f,1,1.5f,0.45f,0.46f,0.43f);
-            draw(8,0.5f,4,2.5f,1,1.5f,0.45f,0.46f,0.43f);
-        }
-        private void draw(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b) {
-            Matrix.setIdentityM(model,0);
-            Matrix.translateM(model,0,x,y,z);
-            Matrix.scaleM(model,0,sx,sy,sz);
-            Matrix.multiplyMM(mvp,0,view,0,model,0);
-            Matrix.multiplyMM(mvp,0,projection,0,mvp,0);
-            cube.draw(mvp,r,g,b);
-        }
-    }
-
-    static class Cube {
-        private final FloatBuffer vertices;
-        private final int program;
-        private final int positionHandle, matrixHandle, colorHandle;
-        private static final float[] V = {
-            -0.5f,-0.5f,-0.5f, 0.5f,-0.5f,-0.5f, 0.5f,0.5f,-0.5f, -0.5f,-0.5f,-0.5f, 0.5f,0.5f,-0.5f, -0.5f,0.5f,-0.5f,
-            -0.5f,-0.5f,0.5f, 0.5f,0.5f,0.5f, 0.5f,-0.5f,0.5f, -0.5f,-0.5f,0.5f, -0.5f,0.5f,0.5f, 0.5f,0.5f,0.5f,
-            -0.5f,-0.5f,-0.5f, -0.5f,0.5f,-0.5f, -0.5f,0.5f,0.5f, -0.5f,-0.5f,-0.5f, -0.5f,0.5f,0.5f, -0.5f,-0.5f,0.5f,
-            0.5f,-0.5f,-0.5f, 0.5f,-0.5f,0.5f, 0.5f,0.5f,0.5f, 0.5f,-0.5f,-0.5f, 0.5f,0.5f,0.5f, 0.5f,0.5f,-0.5f,
-            -0.5f,0.5f,-0.5f, 0.5f,0.5f,-0.5f, 0.5f,0.5f,0.5f, -0.5f,0.5f,-0.5f, 0.5f,0.5f,0.5f, -0.5f,0.5f,0.5f,
-            -0.5f,-0.5f,-0.5f, 0.5f,-0.5f,0.5f, 0.5f,-0.5f,-0.5f, -0.5f,-0.5f,-0.5f, -0.5f,-0.5f,0.5f, 0.5f,-0.5f,0.5f
-        };
-        Cube() {
-            ByteBuffer bb=ByteBuffer.allocateDirect(V.length*4).order(ByteOrder.nativeOrder());
-            vertices=bb.asFloatBuffer(); vertices.put(V).position(0);
-            String vs="attribute vec4 aPosition; uniform mat4 uMatrix; void main(){ gl_Position=uMatrix*aPosition; }";
-            String fs="precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }";
-            int v=shader(GLES20.GL_VERTEX_SHADER,vs), f=shader(GLES20.GL_FRAGMENT_SHADER,fs);
-            program=GLES20.glCreateProgram(); GLES20.glAttachShader(program,v); GLES20.glAttachShader(program,f); GLES20.glLinkProgram(program);
-            positionHandle=GLES20.glGetAttribLocation(program,"aPosition");
-            matrixHandle=GLES20.glGetUniformLocation(program,"uMatrix");
-            colorHandle=GLES20.glGetUniformLocation(program,"uColor");
-        }
-        static int shader(int type,String source) {
-            int s=GLES20.glCreateShader(type); GLES20.glShaderSource(s,source); GLES20.glCompileShader(s); return s;
-        }
-        void draw(float[] matrix,float r,float g,float b) {
-            GLES20.glUseProgram(program);
-            GLES20.glEnableVertexAttribArray(positionHandle);
-            GLES20.glVertexAttribPointer(positionHandle,3,GLES20.GL_FLOAT,false,12,vertices);
-            GLES20.glUniformMatrix4fv(matrixHandle,1,false,matrix,0);
-            GLES20.glUniform4f(colorHandle,r,g,b,1f);
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,36);
-            GLES20.glDisableVertexAttribArray(positionHandle);
-        }
-    }
+import android.app.*;import android.os.*;import android.view.*;import android.view.WindowManager;import android.opengl.*;import android.widget.*;import android.graphics.*;import android.content.*;import java.nio.*;import javax.microedition.khronos.egl.*;import javax.microedition.khronos.opengles.*;
+public class MainActivity extends Activity{
+ public void onCreate(Bundle b){super.onCreate(b);getWindow().setFlags(1024,1024);FrameLayout f=new FrameLayout(this);f.addView(new Game(this));f.addView(new Hud(this));setContentView(f);}
+ static class Hud extends View{Paint p=new Paint(3);Hud(Context c){super(c);setLayerType(1,null);}void box(Canvas c,float a,float b,float d,float e){p.setColor(0xcc081321);c.drawRoundRect(a,b,d,e,10,10,p);}void t(Canvas c,String s,float x,float y,int z,int color){p.setColor(color);p.setTextSize(z);p.setTypeface(Typeface.DEFAULT_BOLD);p.setShadowLayer(3,1,2,Color.BLACK);c.drawText(s,x,y,p);p.clearShadowLayer();}
+ protected void onDraw(Canvas raw){float s=Math.min(getWidth()/900f,getHeight()/500f);raw.save();raw.scale(s,s);float w=getWidth()/s,h=getHeight()/s,cx=w/2,cy=h/2;
+ box(raw,12,12,210,58);t(raw,"SHOOTER",26,44,27,-1);t(raw,"3D",148,44,27,Color.RED);
+ box(raw,12,68,205,126);t(raw,"PUNTUACIÓN   0  |  0",24,94,15,-1);t(raw,"TIEMPO  10:00",24,117,15,-1);
+ box(raw,330,12,570,54);t(raw,"OBJETIVO: DOMINA LA ZONA",346,39,16,-1);
+ box(raw,w-150,12,w-12,116);p.setColor(0xff455563);raw.drawRect(w-140,22,w-22,106,p);p.setColor(0xff9aa8ad);p.setStrokeWidth(7);raw.drawLine(w-82,24,w-82,104,p);raw.drawLine(w-137,65,w-25,65,p);p.setColor(0xff22d5ff);raw.drawCircle(w-82,65,6,p);
+ p.setColor(-1);p.setStrokeWidth(3);raw.drawLine(cx-18,cy,cx-6,cy,p);raw.drawLine(cx+6,cy,cx+18,cy,p);raw.drawLine(cx,cy-18,cx,cy-6,p);raw.drawLine(cx,cy+6,cx,cy+18,p);
+ p.setColor(0x66000000);raw.drawCircle(112,h-105,74,p);p.setColor(0xaaeeeeee);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);raw.drawCircle(112,h-105,74,p);p.setStyle(Paint.Style.FILL);p.setColor(0x99ffffff);raw.drawCircle(112,h-105,32,p);
+ p.setColor(0x99000000);raw.drawCircle(w-92,h-125,43,p);raw.drawCircle(w-92,h-225,34,p);p.setColor(-1);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);raw.drawCircle(w-92,h-225,20,p);raw.drawLine(w-120,h-225,w-64,h-225,p);raw.drawLine(w-92,h-253,w-92,h-197,p);p.setStyle(Paint.Style.FILL);t(raw,"FUEGO",w-119,h-118,12,-1);
+ box(raw,cx-150,h-80,cx+95,h-20);p.setColor(-1);p.setStrokeWidth(7);raw.drawLine(cx-125,h-53,cx-15,h-53,p);raw.drawLine(cx-65,h-53,cx-65,h-34,p);raw.drawLine(cx-15,h-53,cx+55,h-48,p);t(raw,"30 / 90",cx-135,h-28,16,-1);
+ box(raw,cx-115,h-18,cx+145,h-3);p.setColor(0xff2cdb55);raw.drawRoundRect(cx-62,h-14,cx+112,h-7,4,4,p);t(raw,"HP 100",cx-108,h-5,12,-1);raw.restore();}}
+ static class Game extends GLSurfaceView{R r;float sx,sy,lx,ly;boolean left,right;Game(Activity a){super(a);setEGLContextClientVersion(2);r=new R();setRenderer(r);setRenderMode(1);}public boolean onTouchEvent(MotionEvent e){int i=e.getActionIndex(),a=e.getActionMasked();float x=e.getX(i),y=e.getY(i);if(a==0||a==5){if(x<getWidth()*.48&&!left){left=true;sx=x;sy=y;}else{right=true;lx=x;ly=y;}}else if(a==2){for(int n=0;n<e.getPointerCount();n++){float xx=e.getX(n),yy=e.getY(n);if(left&&xx<getWidth()*.5)r.move((xx-sx)/90,(sy-yy)/90);else if(right){r.turn((xx-lx)*.14f,(yy-ly)*.1f);lx=xx;ly=yy;}}}else if(a==1||a==6||a==3){if(x<getWidth()*.5){left=false;r.move(0,0);}else right=false;}return true;}}
+ static class R implements GLSurfaceView.Renderer{float[] pr=new float[16],v=new float[16],m=new float[16],q=new float[16];C c;volatile float mx,mz;float x=0,z=8,yaw=180,pitch=0;void move(float a,float b){mx=Math.max(-1,Math.min(1,a));mz=Math.max(-1,Math.min(1,b));}void turn(float a,float b){yaw+=a;pitch=Math.max(-45,Math.min(45,pitch+b));}
+ public void onSurfaceCreated(GL10 g,EGLConfig e){GLES20.glClearColor(.4f,.65f,.86f,1);GLES20.glEnable(2929);c=new C();}public void onSurfaceChanged(GL10 g,int w,int h){GLES20.glViewport(0,0,w,h);Matrix.perspectiveM(pr,0,68,(float)w/Math.max(1,h),.1f,100);}
+ void d(float a,float b,float cc,float sx,float sy,float sz,float red,float green,float blue){Matrix.setIdentityM(m,0);Matrix.translateM(m,0,a,b,cc);Matrix.scaleM(m,0,sx,sy,sz);Matrix.multiplyMM(q,0,v,0,m,0);Matrix.multiplyMM(q,0,pr,0,q,0);c.draw(q,red,green,blue);}
+ public void onDrawFrame(GL10 g){GLES20.glClear(16640);float an=(float)Math.toRadians(yaw),fx=(float)Math.sin(an),fz=(float)Math.cos(an);x+=(fx*mz+(float)Math.cos(an)*mx)*.075f;z+=(fz*mz-(float)Math.sin(an)*mx)*.075f;x=Math.max(-16,Math.min(16,x));z=Math.max(-16,Math.min(16,z));float cp=(float)Math.cos(Math.toRadians(pitch)),sp=(float)Math.sin(Math.toRadians(pitch));Matrix.setLookAtM(v,0,x,1.65f,z,x+fx*cp,1.65f+sp,z+fz*cp,0,1,0);
+ d(0,-.2f,-5,38,.35f,42,.32f,.35f,.36f);d(0,2,-25,38,4,.7f,.55f,.53f,.47f);d(-19,2,-5,.7f,4,42,.48f,.49f,.46f);d(19,2,-5,.7f,4,42,.48f,.49f,.46f);
+ d(-8,2,-14,10,4.5f,4,.63f,.61f,.54f);d(7,2,-17,12,4.5f,4,.57f,.58f,.55f);d(-8,3,-11.8f,9.8f,.6f,.1f,.6f,.25f,.22f);
+ d(-1,4,-12,3.5f,4.4f,3,.48f,.5f,.48f);d(-1,6.5f,-12,5,.2f,4,.23f,.26f,.27f);
+ d(-14,1.3f,1,4,2.6f,7,.08f,.29f,.52f);d(-8,.8f,-2,3.5f,1.6f,2.4f,.4f,.25f,.14f);d(5,.8f,-4,3.5f,1.6f,2.4f,.43f,.44f,.4f);d(0,.65f,-2,4,1.3f,.8f,.58f,.59f,.55f);
+ for(int i=0;i<4;i++){float a=-5+i*4;d(a,.8f,-8,2,1.6f,1.8f,.4f,.25f,.13f);d(a,.8f,-8.95f,1.8f,.1f,.08f,.65f,.46f,.23f);}
+ d(3,.65f,-5,.8f,1.3f,.8f,.62f,.15f,.12f);d(4,.65f,-5,.8f,1.3f,.8f,.12f,.27f,.5f);d(13,2,-17,.3f,4,.3f,.35f,.24f,.12f);d(13,4.5f,-17,2.5f,.7f,2.5f,.18f,.4f,.2f);
+ }}
+ static class C{FloatBuffer b;int p,a,u,col;static float[] V={-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f,-.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,.5f};C(){ByteBuffer bb=ByteBuffer.allocateDirect(V.length*4).order(ByteOrder.nativeOrder());b=bb.asFloatBuffer();b.put(V).position(0);String vs="attribute vec4 a;uniform mat4 u;void main(){gl_Position=u*a;}";String fs="precision mediump float;uniform vec4 c;void main(){gl_FragColor=c;}";int s=sh(35633,vs),t=sh(35632,fs);p=GLES20.glCreateProgram();GLES20.glAttachShader(p,s);GLES20.glAttachShader(p,t);GLES20.glLinkProgram(p);a=GLES20.glGetAttribLocation(p,"a");u=GLES20.glGetUniformLocation(p,"u");col=GLES20.glGetUniformLocation(p,"c");}int sh(int t,String s){int n=GLES20.glCreateShader(t);GLES20.glShaderSource(n,s);GLES20.glCompileShader(n);return n;}void draw(float[] m,float r,float g,float bl){GLES20.glUseProgram(p);GLES20.glEnableVertexAttribArray(a);GLES20.glVertexAttribPointer(a,3, GLES20.GL_FLOAT,false,12,b);GLES20.glUniformMatrix4fv(u,1,false,m,0);GLES20.glUniform4f(col,r,g,bl,1);GLES20.glDrawArrays(4,0,36);GLES20.glDisableVertexAttribArray(a);}}
 }
