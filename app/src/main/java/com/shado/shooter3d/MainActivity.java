@@ -17,7 +17,14 @@ public class MainActivity extends Activity{
  static class R implements GLSurfaceView.Renderer{float[] pr=new float[16],v=new float[16],m=new float[16],q=new float[16];C c;volatile float mx,mz;float x=0,z=8,yaw=180,pitch=0;void move(float a,float b){mx=Math.max(-1,Math.min(1,a));mz=Math.max(-1,Math.min(1,b));}void turn(float a,float b){yaw-=a;pitch=Math.max(-45,Math.min(45,pitch-b));}
  public void onSurfaceCreated(GL10 g,javax.microedition.khronos.egl.EGLConfig e){GLES20.glClearColor(.4f,.65f,.86f,1);GLES20.glEnable(2929);c=new C();}public void onSurfaceChanged(GL10 g,int w,int h){GLES20.glViewport(0,0,w,h);Matrix.perspectiveM(pr,0,68,(float)w/Math.max(1,h),.1f,100);}
  void d(float a,float b,float cc,float sx,float sy,float sz,float red,float green,float blue){Matrix.setIdentityM(m,0);Matrix.translateM(m,0,a,b,cc);Matrix.scaleM(m,0,sx,sy,sz);Matrix.multiplyMM(q,0,v,0,m,0);Matrix.multiplyMM(q,0,pr,0,q,0);c.draw(q,red,green,blue);}
- public void onDrawFrame(GL10 g){GLES20.glClear(16640);float an=(float)Math.toRadians(yaw),fx=(float)Math.sin(an),fz=(float)Math.cos(an);x+=(fx*mz-(float)Math.cos(an)*mx)*.075f;z+=(fz*mz+(float)Math.sin(an)*mx)*.075f;x=Math.max(-17,Math.min(17,x));z=Math.max(-26,Math.min(14,z));float cp=(float)Math.cos(Math.toRadians(pitch)),sp=(float)Math.sin(Math.toRadians(pitch));Matrix.setLookAtM(v,0,x,1.65f,z,x+fx*cp,1.65f+sp,z+fz*cp,0,1,0);
+ public void onDrawFrame(GL10 g){GLES20.glClear(16640);float an=(float)Math.toRadians(yaw),fx=(float)Math.sin(an),fz=(float)Math.cos(an);x+=(fx*mz-(float)Math.cos(an)*mx)*.075f;z+=(fz*mz+(float)Math.sin(an)*mx)*.075f;x=Math.max(-17,Math.min(17,x));z=Math.max(-26,Math.min(14,z));float floorY=0f;
+ // Altura de jugador al subir escaleras dentro del almacén izquierdo.
+ if(x>-14.2f&&x<-11.8f&&z<-4.2f&&z>-11.5f)floorY=2.25f*(float)Math.max(0,Math.min(1,(-z-4.2f)/7.3f));
+ else if(x>-16.2f&&x<-9.8f&&z<=-11.5f&&z>-12.8f)floorY=2.25f;
+ // Escalera del edificio derecho.
+ if(x>14.2f&&x<16.2f&&z<-3.0f&&z>-8.9f)floorY=2.3f*(float)Math.max(0,Math.min(1,(-z-3.0f)/5.9f));
+ else if(x>12&&x<17&&z<=-9f&&z>-15.8f)floorY=2.3f;
+ float cp=(float)Math.cos(Math.toRadians(pitch)),sp=(float)Math.sin(Math.toRadians(pitch));Matrix.setLookAtM(v,0,x,1.65f+floorY,z,x+fx*cp,1.65f+floorY+sp,z+fz*cp,0,1,0);
  // BASE COSTERA INDUSTRIAL: patio de baldosas, almacenes y acantilados.
  // Terreno y patio central
  d(0,-.35f,-4,48,.55f,58,.34f,.35f,.34f);
@@ -28,9 +35,15 @@ public class MainActivity extends Activity{
  d(-7,.075f,-4,.12f,.025f,37,.34f,.36f,.35f);d(7,.075f,-4,.12f,.025f,37,.34f,.36f,.35f);
  d(0,.075f,-14,28,.025f,.14f,.34f,.36f,.35f);d(0,.075f,6,28,.025f,.14f,.34f,.36f,.35f);
  // Almacén de ladrillo a la izquierda, techo plano y zócalos
- d(-13,2.1f,-5,8,4.2f,16,.48f,.31f,.24f);
+ // Almacén izquierdo hueco: paredes perimetrales con entrada frontal.
+ d(-13,2.1f,-13,8,4.2f,.35f,.48f,.31f,.24f); // pared trasera
+ d(-17,2.1f,-5, .35f,4.2f,16,.48f,.31f,.24f);d(-9,2.1f,-5,.35f,4.2f,16,.48f,.31f,.24f);
+ d(-15.65f,2.1f,3,2.7f,4.2f,.35f,.48f,.31f,.24f);d(-10.35f,2.1f,3,2.7f,4.2f,.35f,.48f,.31f,.24f); // vano de entrada
  d(-13,4.28f,-5,8.35f,.22f,16.35f,.55f,.56f,.52f);
- d(-13,.35f,-5,8.1f,.7f,16.1f,.34f,.32f,.29f);
+ d(-13,.12f,-5,7.7f,.18f,15.7f,.39f,.36f,.31f); // suelo interior
+ // Segundo piso interior y techo alto
+ d(-13,2.28f,-8.5f,7.55f,.18f,8.5f,.42f,.4f,.35f);
+ d(-13,4.28f,-5,8.35f,.22f,16.35f,.55f,.56f,.52f);
  // Bandas de ladrillo y marcos de ventanas
  for(int k=0;k<5;k++){float yy=.85f+k*.72f;d(-13,yy,-5,8.08f,.055f,16.08f,.39f,.23f,.19f);}
  for(int j=0;j<3;j++){float zz=-10+j*5;d(-8.92f,2.35f,zz,.12f,1.2f,1.65f,.18f,.19f,.17f);d(-8.83f,2.35f,zz,.05f,.94f,1.35f,.19f,.29f,.31f);}
@@ -42,10 +55,35 @@ public class MainActivity extends Activity{
  for(int j=0;j<8;j++)d(-6.3f+j*1.28f,1.8f,-19.42f,.035f,1.6f,.04f,.46f,.47f,.43f);
  d(-1.8f,1.15f,-19.35f,2.2f,2.2f,.12f,.19f,.22f,.21f);
  // Edificio alto de ladrillo a la derecha
- d(13,2.6f,-9,9,5.2f,14,.46f,.29f,.23f);
+ // Almacén derecho de dos niveles, con interior accesible.
+ d(13,2.6f,-16,9,5.2f,.35f,.46f,.29f,.23f); // pared posterior
+ d(8.5f,2.6f,-9,.35f,5.2f,14,.46f,.29f,.23f);d(17.5f,2.6f,-9,.35f,5.2f,14,.46f,.29f,.23f);
+ d(10.6f,2.6f,-2,4.2f,5.2f,.35f,.46f,.29f,.23f);d(16.2f,2.6f,-2,2.6f,5.2f,.35f,.46f,.29f,.23f); // entrada amplia
  d(13,5.28f,-9,9.3f,.24f,14.3f,.57f,.55f,.49f);
- d(13,.42f,-9,9.1f,.8f,14.1f,.34f,.31f,.28f);
+ d(13,.12f,-9,8.7f,.18f,13.7f,.38f,.34f,.3f);
+ d(13,2.75f,-12.1f,8.5f,.18f,7.5f,.43f,.4f,.35f); // planta alta
  for(int k=0;k<6;k++)d(13,.9f+k*.78f,-9,9.08f,.045f,14.08f,.38f,.22f,.18f);
+ // Interior del almacén izquierdo: mostrador, cajas y estanterías.
+ d(-13,.7f,-1.5f,3.2f,1.2f,.5f,.35f,.24f,.15f);
+ d(-15.6f,1.1f,-8,1.4f,2.0f,.5f,.29f,.22f,.15f);
+ d(-10.4f,1.1f,-8,1.4f,2.0f,.5f,.29f,.22f,.15f);
+ d(-13,1.25f,-11.5f,3.5f,2.5f,.25f,.34f,.25f,.16f);
+ // Escalera interior en el almacén izquierdo, sube hacia la planta alta.
+ for(int st=0;st<8;st++){float zz=-4.6f-st*.82f,yy=.22f+st*.29f;d(-13,yy,zz,2.2f,.42f,.88f,.42f,.4f,.35f);}
+ d(-13,2.45f,-11.3f,3.1f,.18f,3.2f,.44f,.42f,.36f);
+ // Barandales de la escalera
+ d(-14.05f,1.35f,-7.5f,.09f,2.1f,6.2f,.2f,.22f,.21f);d(-11.95f,1.35f,-7.5f,.09f,2.1f,6.2f,.2f,.22f,.21f);
+ // Ventanas interiores y lámparas del primer y segundo piso
+ for(int j=0;j<3;j++){float zz=-11+j*4.5f;d(-16.78f,2.4f,zz,.08f,1.1f,1.5f,.12f,.26f,.3f);d(-16.76f,3.6f,zz,.08f,.08f,1.5f,.7f,.67f,.52f);}
+ d(-13,3.95f,-6,.7f,.08f,.7f,.95f,.82f,.58f);
+ // Interior del edificio derecho: sala, estantes y cajas.
+ d(13,.62f,-4.8f,3.2f,1.0f,.55f,.32f,.25f,.18f);
+ d(10.3f,1.1f,-11.5f,.6f,2.0f,2.6f,.3f,.25f,.18f);
+ d(15.7f,1.1f,-11.5f,.6f,2.0f,2.6f,.3f,.25f,.18f);
+ d(13,1.45f,-15.55f,3.2f,2.7f,.18f,.34f,.25f,.17f);
+ // Escalera de servicio del edificio derecho y rellano superior
+ for(int st=0;st<7;st++){float zz=-3.4f-st*.78f,yy=.22f+st*.34f;d(15.2f,yy,zz,1.7f,.42f,.82f,.4f,.38f,.33f);}
+ d(15.2f,2.55f,-9.1f,2.6f,.18f,3.0f,.43f,.4f,.34f);
  // Ventanas y puerta del edificio derecho
  for(int j=0;j<3;j++){float zz=-14+j*4.5f;d(8.38f,3.0f,zz,.12f,1.35f,1.7f,.14f,.16f,.15f);d(8.3f,3.0f,zz,.05f,1.08f,1.42f,.2f,.3f,.34f);}
  d(8.35f,1.35f,-4,.14f,2.5f,1.7f,.18f,.2f,.18f);
