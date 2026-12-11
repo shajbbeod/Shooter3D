@@ -45,7 +45,7 @@ public class MainActivity extends Activity{
  d(-13,2.28f,-8.5f,7.55f,.18f,8.5f,.42f,.4f,.35f);
  d(-13,4.28f,-5,8.35f,.22f,16.35f,.55f,.56f,.52f);
  // Bandas de ladrillo y marcos de ventanas
- for(int k=0;k<5;k++){float yy=.85f+k*.72f;d(-13,yy,-5,8.08f,.055f,16.08f,.39f,.23f,.19f);}
+ for(int k=0;k<5;k++){float yy=.85f+k*.72f;d(-17.18f,yy,-5,.08f,.055f,16.08f,.39f,.23f,.19f);}
  for(int j=0;j<3;j++){float zz=-10+j*5;d(-8.92f,2.35f,zz,.12f,1.2f,1.65f,.18f,.19f,.17f);d(-8.83f,2.35f,zz,.05f,.94f,1.35f,.19f,.29f,.31f);}
  // Puerta metálica del almacén
  d(-8.88f,1.25f,-1.2f,.14f,2.35f,2.5f,.22f,.25f,.24f);d(-8.78f,1.25f,-1.2f,.05f,2.05f,2.15f,.31f,.36f,.35f);
@@ -62,7 +62,7 @@ public class MainActivity extends Activity{
  d(13,5.28f,-9,9.3f,.24f,14.3f,.57f,.55f,.49f);
  d(13,.12f,-9,8.7f,.18f,13.7f,.38f,.34f,.3f);
  d(13,2.75f,-12.1f,8.5f,.18f,7.5f,.43f,.4f,.35f); // planta alta
- for(int k=0;k<6;k++)d(13,.9f+k*.78f,-9,9.08f,.045f,14.08f,.38f,.22f,.18f);
+ for(int k=0;k<6;k++)d(8.68f,.9f+k*.78f,-9,.08f,.045f,14.08f,.38f,.22f,.18f);
  // Interior del almacén izquierdo: mostrador, cajas y estanterías.
  d(-13,.7f,-1.5f,3.2f,1.2f,.5f,.35f,.24f,.15f);
  d(-15.6f,1.1f,-8,1.4f,2.0f,.5f,.29f,.22f,.15f);
