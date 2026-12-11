@@ -63,9 +63,9 @@ public class MainActivity extends Activity{
    raw.restore();
   }
   public boolean onTouchEvent(android.view.MotionEvent e){if(e.getAction()!=MotionEvent.ACTION_UP)return true;float sc=Math.min(getWidth()/900f,getHeight()/500f);float x=e.getX()/sc,y=e.getY()/sc;float w=getWidth()/sc,h=getHeight()/sc;
-   if(y>=141&&y<=290&&x>=252&&x<252+3*207){primary=Math.max(0,Math.min(2,(int)((x-252)/207)));invalidate();return true;}
-   if(y>=335&&y<=416&&x>=252&&x<252+3*207){secondary=Math.max(0,Math.min(2,(int)((x-252)/207)));invalidate();return true;}
-   if(x>w*.44f&&x<w*.87f&&y>h*.82f){primaryWeapon=prim[primary];secondaryWeapon=sec[secondary];getContext().getSharedPreferences("loadout",0).edit().putInt("primary",primary).putInt("secondary",secondary).apply();game.setVisibility(View.VISIBLE);hud.setVisibility(View.VISIBLE);setVisibility(View.GONE);}
+   if(y>=116&&y<=224&&x>=265&&x<265+3*205){primary=Math.max(0,Math.min(2,(int)((x-265)/205)));invalidate();return true;}
+   if(y>=286&&y<=392&&x>=265&&x<265+3*205){secondary=Math.max(0,Math.min(2,(int)((x-265)/205)));invalidate();return true;}
+   if(x>=420&&x<=760&&y>=420&&y<=490){primaryWeapon=prim[primary];secondaryWeapon=sec[secondary];getContext().getSharedPreferences("loadout",0).edit().putInt("primary",primary).putInt("secondary",secondary).apply();game.setVisibility(View.VISIBLE);hud.setVisibility(View.VISIBLE);setVisibility(View.GONE);}
    return true;
   }
  }
