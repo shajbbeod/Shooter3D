@@ -37,31 +37,35 @@ public class MainActivity extends Activity{
   }
   protected void onDraw(Canvas raw){
    float sc=Math.min(getWidth()/900f,getHeight()/500f);raw.save();raw.scale(sc,sc);float w=getWidth()/sc,h=getHeight()/sc;
-   p.setShader(new android.graphics.LinearGradient(0,0,0,h,0xff101d2a,0xff263744,android.graphics.Shader.TileMode.CLAMP));raw.drawRect(0,0,w,h,p);p.setShader(null);
-   // Fondo industrial tenue.
-   p.setColor(0xff1b2a34);raw.drawRect(0,420,w,h,p);
-   for(int i=0;i<7;i++){float bx=i*145-20;p.setColor(0xff223541);raw.drawRect(bx,350-(i%3)*25,bx+105,430,p);p.setColor(0xff304651);for(int j=0;j<3;j++)raw.drawRect(bx+12+j*28,370-(i%3)*25,bx+25+j*28,400-(i%3)*25,p);}
-   rect(raw,18,16,w-18,h-16,0xdd0a1420);
-   txt(raw,"SHOOTER 3D",38,53,29,Color.WHITE);txt(raw,"ARSENAL  /  PREPARA TU EQUIPAMIENTO",40,78,14,0xff58dce5);
-   line(raw,38,91,w-38,91,0xff36505d,1);
-   // Panel del personaje
-   rect(raw,32,108,232,436,0xff142431);txt(raw,"TU OPERADOR",49,137,15,0xffd9e6ec);soldier(raw);
-   txt(raw,"DAÑO",48,363,11,0xff9fb4c0);txt(raw,"PRECISIÓN",48,389,11,0xff9fb4c0);txt(raw,"CONTROL",48,415,11,0xff9fb4c0);
-   for(int j=0;j<3;j++){rect(raw,118,352+j*26,213,359+j*26,0xff334955);rect(raw,118,352+j*26,118+(j==0?78:j==1?62:70),359+j*26,0xff39c5bb);}
-   // Armas principales
-   txt(raw,"ARMA PRINCIPAL",254,124,16,Color.WHITE);
-   String[] desc={"EQUILIBRADO","LIGERO Y RÁPIDO","CORTO ALCANCE"};
-   for(int i=0;i<3;i++){float x=252+i*207;rect(raw,x,141,x+193,285,primary==i?0xff174b58:0xff1a2b38);if(primary==i){rect(raw,x,141,x+193,147,0xffffc247);rect(raw,x+8,151,x+185,153,0xff53e0d2);}weapon(raw,x+40,185,i,0xffdce7eb,1.05f);txt(raw,prim[i],x+13,239,14,Color.WHITE);txt(raw,desc[i],x+13,261,10,primary==i?0xff75e6d5:0xff8da4b0);if(primary==i)txt(raw,"SELECCIONADA",x+13,278,9,0xffffcf69);}
-   txt(raw,"ARMA SECUNDARIA",254,319,16,Color.WHITE);
-   for(int i=0;i<3;i++){float x=252+i*207;rect(raw,x,335,x+193,414,secondary==i?0xff174b58:0xff1a2b38);if(secondary==i)rect(raw,x,335,x+193,341,0xffffc247);weapon(raw,x+15,359,i+3,0xffdce7eb,.62f);txt(raw,sec[i],x+100,374,11,Color.WHITE);if(secondary==i)txt(raw,"EQUIPADA",x+100,394,9,0xff75e6d5);}
-   txt(raw,"ELIGE TU EQUIPAMIENTO ANTES DE ENTRAR",253,444,10,0xff91a9b6);
-   rect(raw,w-222,h-59,w-34,h-20,0xffffbd42);txt(raw,"INICIAR PARTIDA  >",w-205,h-34,15,0xff17232d);
+   // Cielo y patio industrial, en una composición original inspirada en la referencia.
+   p.setShader(new android.graphics.LinearGradient(0,0,0,330,0xff4e83b8,0xffc1d3df,android.graphics.Shader.TileMode.CLAMP));raw.drawRect(0,0,w,330,p);p.setShader(null);
+   p.setColor(0xff647782);raw.drawRect(0,290,w,500,p);
+   p.setColor(0xff82919a);raw.drawRect(0,210,255,330,p);raw.drawRect(640,185,900,330,p);
+   p.setColor(0xff354956);raw.drawRect(0,195,255,213,p);raw.drawRect(640,168,900,188,p);
+   p.setColor(0xff293d4c);raw.drawRect(690,80,820,190,p);raw.drawRect(720,45,790,80,p);
+   p.setColor(0xffa8b6bf);for(int i=0;i<5;i++){raw.drawRect(20+i*48,230,48+i*48,275,p);raw.drawRect(670+i*43,210,696+i*43,252,p);}
+   for(int i=0;i<8;i++){p.setColor(i%2==0?0xff74858d:0xff7d8c94);raw.drawRect(i*125,330+i*2,(i+1)*125,500,p);}
+   // Franja superior.
+   rect(raw,0,0,405,58,0xf00b111c);txt(raw,"‹",24,46,46,Color.WHITE);txt(raw,"Selección de Armas",102,42,29,Color.WHITE);
+   // Panel del operador y personaje.
+   rect(raw,16,68,245,488,0x33101825);soldier(raw);
+   // Paneles de armas estilo referencia.
+   rect(raw,250,92,885,234,0xe90b111c);rect(raw,250,260,885,402,0xe90b111c);
+   rect(raw,250,80,470,111,0xff171c2b);txt(raw,"Arma Principal",270,105,20,Color.WHITE);
+   rect(raw,250,248,480,279,0xff171c2b);txt(raw,"Arma Secundaria",270,273,20,Color.WHITE);
+   String[] desc={"Rifle de Asalto","Subfusil","Escopeta"};
+   for(int i=0;i<3;i++){float x=265+i*205;rect(raw,x,116,x+194,224,primary==i?0xff514b39:0xff252b3a);if(primary==i){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);p.setColor(0xffffd51e);raw.drawRoundRect(x+2,118,x+192,222,5,5,p);p.setStyle(Paint.Style.FILL);rect(raw,x+160,122,x+185,147,0xffffd51e);txt(raw,"✓",x+165,141,19,0xff20202a);}weapon(raw,x+31,143,i,0xffd8dde0,.95f);txt(raw,desc[i],x+12,213,15,Color.WHITE);}
+   for(int i=0;i<3;i++){float x=265+i*205;rect(raw,x,286,x+194,392,secondary==i?0xff514b39:0xff252b3a);if(secondary==i){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);p.setColor(0xffffd51e);raw.drawRoundRect(x+2,288,x+192,390,5,5,p);p.setStyle(Paint.Style.FILL);rect(raw,x+160,292,x+185,317,0xffffd51e);txt(raw,"✓",x+165,311,19,0xff20202a);}weapon(raw,x+38,315,i+3,0xffd8dde0,.72f);txt(raw,sec[i],x+10,379,14,Color.WHITE);}
+   // Estadísticas y botón principal.
+   rect(raw,18,412,268,490,0xf0121723);txt(raw,"⊕  Daño",30,436,15,Color.WHITE);txt(raw,"◈  Precisión",30,460,15,Color.WHITE);txt(raw,"➤  Velocidad",30,483,15,Color.WHITE);
+   for(int j=0;j<3;j++){rect(raw,140,426+j*24,250,434+j*24,0xff3d414b);rect(raw,140,426+j*24,140+(j==0?68:j==1?52:62),434+j*24,0xffffd21c);}
+   rect(raw,420,420,760,485,0xfff5c900);txt(raw,"Iniciar Partida   ▶",465,466,29,0xff10121a);
    raw.restore();
   }
   public boolean onTouchEvent(android.view.MotionEvent e){if(e.getAction()!=MotionEvent.ACTION_UP)return true;float sc=Math.min(getWidth()/900f,getHeight()/500f);float x=e.getX()/sc,y=e.getY()/sc;float w=getWidth()/sc,h=getHeight()/sc;
    if(y>=141&&y<=290&&x>=252&&x<252+3*207){primary=Math.max(0,Math.min(2,(int)((x-252)/207)));invalidate();return true;}
    if(y>=335&&y<=416&&x>=252&&x<252+3*207){secondary=Math.max(0,Math.min(2,(int)((x-252)/207)));invalidate();return true;}
-   if(x>w-230&&y>h-70){primaryWeapon=prim[primary];secondaryWeapon=sec[secondary];getContext().getSharedPreferences("loadout",0).edit().putInt("primary",primary).putInt("secondary",secondary).apply();game.setVisibility(View.VISIBLE);hud.setVisibility(View.VISIBLE);setVisibility(View.GONE);}
+   if(x>w*.44f&&x<w*.87f&&y>h*.82f){primaryWeapon=prim[primary];secondaryWeapon=sec[secondary];getContext().getSharedPreferences("loadout",0).edit().putInt("primary",primary).putInt("secondary",secondary).apply();game.setVisibility(View.VISIBLE);hud.setVisibility(View.VISIBLE);setVisibility(View.GONE);}
    return true;
   }
  }
