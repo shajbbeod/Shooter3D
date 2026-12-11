@@ -17,7 +17,7 @@ public class MainActivity extends Activity{
  static class R implements GLSurfaceView.Renderer{float[] pr=new float[16],v=new float[16],m=new float[16],q=new float[16];C c;volatile float mx,mz;float x=0,z=8,yaw=180,pitch=0;void move(float a,float b){mx=Math.max(-1,Math.min(1,a));mz=Math.max(-1,Math.min(1,b));}void turn(float a,float b){yaw-=a;pitch=Math.max(-45,Math.min(45,pitch-b));}
  public void onSurfaceCreated(GL10 g,javax.microedition.khronos.egl.EGLConfig e){GLES20.glClearColor(.4f,.65f,.86f,1);GLES20.glEnable(2929);c=new C();}public void onSurfaceChanged(GL10 g,int w,int h){GLES20.glViewport(0,0,w,h);Matrix.perspectiveM(pr,0,68,(float)w/Math.max(1,h),.1f,100);}
  void d(float a,float b,float cc,float sx,float sy,float sz,float red,float green,float blue){Matrix.setIdentityM(m,0);Matrix.translateM(m,0,a,b,cc);Matrix.scaleM(m,0,sx,sy,sz);Matrix.multiplyMM(q,0,v,0,m,0);Matrix.multiplyMM(q,0,pr,0,q,0);c.draw(q,red,green,blue);}
- public void onDrawFrame(GL10 g){GLES20.glClear(16640);float an=(float)Math.toRadians(yaw),fx=(float)Math.sin(an),fz=(float)Math.cos(an);x+=(fx*mz+(float)Math.cos(an)*mx)*.075f;z+=(fz*mz-(float)Math.sin(an)*mx)*.075f;x=Math.max(-21,Math.min(21,x));z=Math.max(-24,Math.min(17,z));float cp=(float)Math.cos(Math.toRadians(pitch)),sp=(float)Math.sin(Math.toRadians(pitch));Matrix.setLookAtM(v,0,x,1.65f,z,x+fx*cp,1.65f+sp,z+fz*cp,0,1,0);
+ public void onDrawFrame(GL10 g){GLES20.glClear(16640);float an=(float)Math.toRadians(yaw),fx=(float)Math.sin(an),fz=(float)Math.cos(an);x+=(fx*mz-(float)Math.cos(an)*mx)*.075f;z+=(fz*mz+(float)Math.sin(an)*mx)*.075f;x=Math.max(-21,Math.min(21,x));z=Math.max(-24,Math.min(17,z));float cp=(float)Math.cos(Math.toRadians(pitch)),sp=(float)Math.sin(Math.toRadians(pitch));Matrix.setLookAtM(v,0,x,1.65f,z,x+fx*cp,1.65f+sp,z+fz*cp,0,1,0);
  // CIUDAD MODERNA: plaza central, callejones y edificios de dos niveles.
  d(0,-.3f,-4,48,.5f,54,.35f,.36f,.38f); // base del escenario
  d(0,-.02f,-4,15,.05f,46,.18f,.19f,.21f); // avenida/plaza pavimentada
@@ -69,6 +69,37 @@ public class MainActivity extends Activity{
  d(-4,.45f,-1,2.2f,.9f,1.5f,.34f,.23f,.13f);d(-4,1.1f,-1,2.1f,.35f,1.4f,.12f,.38f,.13f);
  // Farolas urbanas
  for(int i=0;i<4;i++){float zz=5-i*8;d(-7,.0f,zz,.09f,3.3f,.09f,.15f,.16f,.18f);d(-6.5f,3.2f,zz,.8f,.1f,.15f,.95f,.83f,.5f);d(7,.0f,zz-2,.09f,3.3f,.09f,.15f,.16f,.18f);d(6.5f,3.2f,zz-2,.8f,.1f,.15f,.95f,.83f,.5f);}
+ // DETALLE VISUAL ADICIONAL: marcos, cristales, letreros y mobiliario.
+ // Ventanas con marcos metálicos en la fachada izquierda
+ for(int row=0;row<2;row++){float yy=2.7f+row*2.35f;for(int col=0;col<3;col++){float zz=-10+col*5;d(-10.38f,yy,zz, .16f,1.05f,1.95f,.12f,.14f,.17f);d(-10.27f,yy,zz, .06f,.86f,1.72f,.08f,.27f,.38f);d(-10.22f,yy,zz,.05f,.06f,1.78f,.55f,.62f,.66f);}}
+ // Marcos y balcones en el edificio rojo derecho
+ for(int col=0;col<3;col++){float zz=-12+col*5;d(10.35f,4.55f,zz, .16f,1.2f,2.05f,.16f,.12f,.11f);d(10.23f,4.55f,zz,.06f,.94f,1.78f,.08f,.25f,.34f);d(10.15f,3.85f,zz,.45f,.1f,2.2f,.22f,.23f,.24f);}
+ // Puertas, escaparate y rótulo comercial al frente
+ d(15.1f,1.25f,-14.9f,.18f,2.1f,1.55f,.1f,.12f,.15f);
+ d(15.0f,2.55f,-14.9f,.12f,.22f,2.2f,.92f,.65f,.18f);
+ d(10.3f,2.1f,-15.1f,.12f,1.35f,3.1f,.08f,.28f,.4f);
+ d(10.15f,3.05f,-15.1f,.2f,.18f,3.5f,.92f,.65f,.18f);
+ // Revestimientos y líneas de fachada
+ d(-15,2.15f,-12.55f,9.1f,.12f,.16f,.24f,.27f,.3f);
+ d(15,2.15f,-15.05f,9.1f,.12f,.16f,.25f,.27f,.28f);
+ d(-15,6.7f,-5,9.35f,.12f,.2f,.72f,.74f,.76f);
+ d(15,6.9f,-7,9.35f,.12f,.2f,.78f,.42f,.31f);
+ // Faroles con brazos y luminarias más visibles
+ for(int i=0;i<3;i++){float zz=2-i*9;d(-6.7f,3.25f,zz,.08f,3.35f,.08f,.16f,.17f,.19f);d(-6.2f,4.85f,zz,.95f,.08f,.08f,.18f,.19f,.2f);d(-5.75f,4.72f,zz,.5f,.16f,.45f,.98f,.86f,.58f);d(6.7f,3.25f,zz-3,.08f,3.35f,.08f,.16f,.17f,.19f);d(6.2f,4.85f,zz-3,.95f,.08f,.08f,.18f,.19f,.2f);d(5.75f,4.72f,zz-3,.5f,.16f,.45f,.98f,.86f,.58f);}
+ // Bancas de plaza
+ d(-3.8f,.62f,5.8f,2.3f,.16f,.62f,.38f,.2f,.1f);d(-3.8f,.95f,5.8f,2.3f,.45f,.12f,.28f,.16f,.09f);
+ d(3.8f,.62f,5.8f,2.3f,.16f,.62f,.38f,.2f,.1f);d(3.8f,.95f,5.8f,2.3f,.45f,.12f,.28f,.16f,.09f);
+ // Jardineras, arbustos y árboles pequeños
+ for(int i=0;i<4;i++){float zz=7-i*7;d(-8.4f,.35f,zz,1.3f,.7f,1.8f,.34f,.22f,.13f);d(-8.4f,1.25f,zz,1.15f,1.1f,1.55f,.12f,.35f,.16f);d(8.4f,.35f,zz-2,1.3f,.7f,1.8f,.34f,.22f,.13f);d(8.4f,1.25f,zz-2,1.15f,1.1f,1.55f,.14f,.39f,.18f);}
+ // Bolardos y señales de tránsito
+ for(int i=0;i<4;i++){float zz=5-i*2.2f;d(-5.5f,.55f,zz,.18f,.55f,.18f,.83f,.48f,.12f);d(5.5f,.55f,zz-1,.18f,.55f,.18f,.83f,.48f,.12f);}
+ d(-6.1f,2.7f,-19,.12f,1.1f,.12f,.2f,.21f,.22f);d(-6.1f,3.45f,-19,.85f,.55f,.12f,.1f,.32f,.22f);
+ // Paso peatonal y señalización de plaza
+ for(int i=0;i<6;i++){d(-3.6f+i*1.35f,.055f,10, .78f,.018f,2.4f,.83f,.82f,.72f);}
+ d(0,.06f,13,5.5f,.025f,.12f,.92f,.72f,.16f);
+ // Tapas de alcantarilla y rejillas
+ d(4.7f,.06f,7,.9f,.025f,1.15f,.3f,.31f,.32f);
+ for(int i=0;i<5;i++)d(4.35f+i*.18f,.08f,7,.035f,.015f,.95f,.12f,.13f,.14f);
  // Limites exteriores
  d(0,2,-29,42,4,.5f,.32f,.34f,.36f);
  // Open training arena: movement and exploration only.
