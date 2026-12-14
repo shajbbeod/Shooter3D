@@ -1,0 +1,25 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verify Godot project
+        run: godot --headless --path . --editor --quit
+      - name: Export Android debug APK
+        run: godot --headless --path . --export-debug Android SombrasDelUltimoRefugio-debug.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SombrasDelUltimoRefugio-debug-apk
+          path: SombrasDelUltimoRefugio-debug.apk
+          if-no-files-found: error
