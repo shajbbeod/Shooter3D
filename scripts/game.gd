@@ -10,7 +10,10 @@ var enemy_pos := Vector2(1050, 560)
 var enemy_hp := 4
 var health := 100
 var wood := 0
+var stone := 0
 var supplies := 0
+var shelter_stage := 0
+var shelter_site := Vector2(820, 520)
 var crates_found := 0
 var move_vector := Vector2.ZERO
 var joystick_id := -1
@@ -34,6 +37,7 @@ var joystick_base: Panel
 var joystick_knob: Panel
 var gather_button: Button
 var defend_button: Button
+var build_button: Button
 var restart_button: Button
 var hud_layer: CanvasLayer
 
@@ -73,7 +77,7 @@ func _build_hud() -> void:
 	var top_panel := PanelContainer.new()
 	top_panel.name = "StatusPanel"
 	top_panel.position = Vector2(18, 16)
-	top_panel.custom_minimum_size = Vector2(410, 72)
+	top_panel.custom_minimum_size = Vector2(530, 72)
 	_apply_panel_style(top_panel, Color(0.055, 0.085, 0.075, 0.94), Color(0.48, 0.58, 0.43))
 	hud_layer.add_child(top_panel)
 
@@ -118,6 +122,9 @@ func _build_hud() -> void:
 	defend_button = _make_button("DEFENDER", Color("6c7770"))
 	defend_button.pressed.connect(_attack)
 	hud_layer.add_child(defend_button)
+	build_button = _make_button("CONSTRUIR", Color("657d59"))
+	build_button.pressed.connect(_build_shelter)
+	hud_layer.add_child(build_button)
 	restart_button = _make_button("REINTENTAR", Color("526b58"))
 	restart_button.pressed.connect(_restart_game)
 	restart_button.visible = false
@@ -166,6 +173,7 @@ func _layout_hud() -> void:
 	joystick_knob.size = Vector2(48, 48)
 	gather_button.position = Vector2(size.x - 190, size.y - 166)
 	defend_button.position = Vector2(size.x - 190, size.y - 88)
+	build_button.position = Vector2(size.x - 190, size.y - 240)
 	restart_button.position = Vector2((size.x - 190) * 0.5, size.y * 0.58)
 	message_label.position = Vector2(size.x * 0.30, 22)
 	message_label.size = Vector2(size.x * 0.48, 42)
@@ -202,7 +210,7 @@ func _process(delta: float) -> void:
 				message = "TE QUEDASTE SIN ENERGÍA. Inténtalo de nuevo."
 				restart_button.visible = true
 	# El refugio permite recuperar salud poco a poco.
-	if player_pos.distance_to(Vector2(820, 520)) < 105.0 and health < 100:
+	if shelter_stage >= 3 and player_pos.distance_to(shelter_site) < 125.0 and health < 100:
 		heal_accumulator += delta
 		if heal_accumulator >= 0.1:
 			health = mini(100, health + 1)
@@ -227,19 +235,8 @@ func _draw() -> void:
 	draw_polyline(PackedVector2Array([Vector2(0, 1120), Vector2(420, 990), Vector2(790, 1030), Vector2(1120, 820), Vector2(1520, 860), Vector2(2200, 620)]), Color("887c5d"), 34.0)
 	draw_polyline(PackedVector2Array([Vector2(0, 1120), Vector2(420, 990), Vector2(790, 1030), Vector2(1120, 820), Vector2(1520, 860), Vector2(2200, 620)]), Color("a99a70"), 3.0)
 
-	# Refugio central y zona de campamento
-	draw_rect(Rect2(Vector2(500, 280), Vector2(600, 470)), Color("465047"), false, 9)
-	draw_rect(Rect2(Vector2(550, 325), Vector2(500, 370)), Color("596052"))
-	draw_rect(Rect2(Vector2(735, 365), Vector2(180, 130)), Color("806b4e"))
-	draw_rect(Rect2(Vector2(720, 350), Vector2(210, 30)), Color("403a32"))
-	draw_rect(Rect2(Vector2(805, 485), Vector2(42, 78)), Color("302b26"))
-	draw_rect(Rect2(Vector2(585, 555), Vector2(110, 75)), Color("756b55"))
-	draw_rect(Rect2(Vector2(585, 555), Vector2(110, 75)), Color("c1a77a"), false, 4)
-	# Ventanas y señales
-	draw_rect(Rect2(Vector2(600, 380), Vector2(48, 55)), Color("9aa18a"))
-	draw_rect(Rect2(Vector2(960, 380), Vector2(48, 55)), Color("9aa18a"))
-	draw_line(Vector2(624, 380), Vector2(624, 435), Color("4a5147"), 3)
-	draw_line(Vector2(984, 380), Vector2(984, 435), Color("4a5147"), 3)
+	# Solar vacío: el jugador construye aquí su refugio por etapas.
+	_draw_shelter()
 
 	for tree in trees:
 		draw_circle(tree + Vector2(5, 11), 34, Color(0, 0, 0, 0.22))
@@ -319,32 +316,100 @@ func _attack() -> void:
 func _restart_game() -> void:
 	get_tree().reload_current_scene()
 
+func _nearest_index(points: Array[Vector2]) -> int:
+	var closest := -1
+	var best_distance := 1000000.0
+	for i in range(points.size()):
+		var distance := player_pos.distance_to(points[i])
+		if distance < best_distance:
+			best_distance = distance
+			closest = i
+	return closest
+
 func _gather() -> void:
-	var closest_index := -1
-	var best := 100000.0
-	for i in range(crates.size()):
-		var d := player_pos.distance_to(crates[i])
-		if d < best:
-			best = d
-			closest_index = i
-	if best < INTERACT_DISTANCE and closest_index >= 0:
-		crates.remove_at(closest_index)
+	var crate_index := _nearest_index(crates)
+	var tree_index := _nearest_index(trees)
+	var rock_index := _nearest_index(rocks)
+	var crate_distance := player_pos.distance_to(crates[crate_index]) if crate_index >= 0 else 1000000.0
+	var tree_distance := player_pos.distance_to(trees[tree_index]) if tree_index >= 0 else 1000000.0
+	var rock_distance := player_pos.distance_to(rocks[rock_index]) if rock_index >= 0 else 1000000.0
+	var nearest_distance := minf(crate_distance, minf(tree_distance, rock_distance))
+	if nearest_distance > INTERACT_DISTANCE:
+		message = "Acércate a un árbol, roca o caja para recoger materiales."
+	elif nearest_distance == crate_distance:
+		crates.remove_at(crate_index)
 		wood += 3
 		supplies += 1
 		crates_found += 1
-		message = "Recursos encontrados: +3 madera y +1 suministro."
-		if crates_found >= 3:
-			message = "¡MISIÓN CUMPLIDA! Encontraste los suministros necesarios."
-			game_finished = true
-			restart_button.visible = true
+		message = "Caja abierta: +3 madera y +1 suministro."
+	elif nearest_distance == tree_distance:
+		trees.remove_at(tree_index)
+		wood += 2
+		message = "Recogiste +2 madera del árbol."
 	else:
-		message = "No hay cajas cerca. Busca los iconos de cajas en el bosque."
+		rocks.remove_at(rock_index)
+		stone += 2
+		message = "Recogiste +2 piedra de la roca."
 	message_time = 3.0
+	_update_hud()
+	queue_redraw()
+
+func _build_shelter() -> void:
+	if player_pos.distance_to(shelter_site) > 175.0:
+		message = "Acércate al solar marcado para construir tu refugio."
+	elif shelter_stage == 0:
+		if wood >= 6 and stone >= 4:
+			wood -= 6
+			stone -= 4
+			shelter_stage = 1
+			message = "¡Cimientos construidos! Ahora levanta las paredes."
+		else:
+			message = "Necesitas 6 madera y 4 piedra para los cimientos."
+	elif shelter_stage == 1:
+		if wood >= 10 and stone >= 2:
+			wood -= 10
+			stone -= 2
+			shelter_stage = 2
+			message = "¡Paredes levantadas! Falta construir el techo."
+		else:
+			message = "Necesitas 10 madera y 2 piedra para las paredes."
+	elif shelter_stage == 2:
+		if wood >= 8:
+			wood -= 8
+			shelter_stage = 3
+			message = "¡REFUGIO TERMINADO! Ahora puedes recuperarte aquí."
+		else:
+			message = "Necesitas 8 madera para terminar el techo."
+	else:
+		message = "Tu refugio está completo. Más adelante podrás mejorarlo."
+	message_time = 3.0
+	_update_hud()
+	queue_redraw()
+
+func _draw_shelter() -> void:
+	var plot := Rect2(shelter_site - Vector2(105, 78), Vector2(210, 156))
+	draw_rect(plot, Color("4a5144"), false, 4)
+	if shelter_stage == 0:
+		draw_rect(plot, Color(0.65, 0.58, 0.39, 0.16))
+		draw_string(ThemeDB.fallback_font, shelter_site + Vector2(-66, 5), "SOLAR VACÍO", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("e6d6ac"))
+		return
+	# Cimientos, paredes y techo aparecen únicamente al gastar materiales.
+	draw_rect(Rect2(shelter_site - Vector2(92, 64), Vector2(184, 128)), Color("897653"))
+	draw_rect(Rect2(shelter_site - Vector2(92, 64), Vector2(184, 128)), Color("c4a878"), false, 5)
+	if shelter_stage >= 2:
+		draw_rect(Rect2(shelter_site - Vector2(92, 64), Vector2(184, 15)), Color("604b35"))
+		draw_rect(Rect2(shelter_site - Vector2(92, 49), Vector2(15, 98)), Color("604b35"))
+		draw_rect(Rect2(shelter_site + Vector2(77, -49), Vector2(15, 98)), Color("604b35"))
+		draw_rect(Rect2(shelter_site + Vector2(-20, 20), Vector2(40, 44)), Color("342d26"))
+	if shelter_stage >= 3:
+		var roof := PackedVector2Array([shelter_site + Vector2(-112, -58), shelter_site + Vector2(0, -118), shelter_site + Vector2(112, -58)])
+		draw_colored_polygon(roof, Color("76563c"))
+		draw_polyline(PackedVector2Array([roof[0], roof[1], roof[2]]), Color("c49b67"), 7.0)
 
 func _update_hud() -> void:
 	if is_instance_valid(status_label):
-		status_label.text = "SALUD %d   |   MADERA %d   |   SUMINISTROS %d" % [health, wood, supplies]
+		status_label.text = "SALUD %d   |   MADERA %d   |   PIEDRA %d   |   SUMINISTROS %d" % [health, wood, stone, supplies]
 	if is_instance_valid(mission_label):
-		mission_label.text = "OBJETIVO: cajas %d/3   •   explora el bosque" % mini(crates_found, 3)
+		mission_label.text = "REFUGIO: %s   •   cajas %d/3" % [["solar vacío", "cimientos", "paredes", "terminado"][shelter_stage], mini(crates_found, 3)]
 	if is_instance_valid(message_label):
 		message_label.text = message
