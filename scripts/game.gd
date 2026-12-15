@@ -308,6 +308,11 @@ func _draw() -> void:
 	_draw_survivor()
 	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("24352a"), false, 14.0)
 
+func _draw_oval(center: Vector2, radius: Vector2, color: Color) -> void:
+	draw_set_transform(center, 0.0, radius)
+	draw_circle(Vector2.ZERO, 1.0, color)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 func _draw_grass(p: Vector2, seed: int) -> void:
 	var sway := sin(elapsed * 1.4 + float(seed)) * 2.0
 	draw_line(p, p + Vector2(-5 + sway, -12), Color("a0a56c"), 2.0)
@@ -318,7 +323,7 @@ func _draw_grass(p: Vector2, seed: int) -> void:
 
 func _draw_tree(p: Vector2) -> void:
 	# Tronco y copa en varias capas para dar volumen desde vista cenital.
-	draw_ellipse(p + Vector2(5, 20), Vector2(27, 15), Color(0, 0, 0, 0.22))
+	_draw_oval(p + Vector2(5, 20), Vector2(27, 15), Color(0, 0, 0, 0.22))
 	draw_rect(Rect2(p + Vector2(-8, 2), Vector2(16, 34)), Color("65452e"))
 	draw_rect(Rect2(p + Vector2(-3, 5), Vector2(6, 27)), Color("987047"))
 	draw_circle(p, 34, Color("203d2b"))
@@ -330,7 +335,7 @@ func _draw_tree(p: Vector2) -> void:
 	draw_arc(p, 33, PI, TAU, 24, Color("78915a", 0.75), 2.0)
 
 func _draw_rock(p: Vector2) -> void:
-	draw_ellipse(p + Vector2(4, 8), Vector2(20, 11), Color(0, 0, 0, 0.20))
+	_draw_oval(p + Vector2(4, 8), Vector2(20, 11), Color(0, 0, 0, 0.20))
 	var shape := PackedVector2Array([p + Vector2(-18, 3), p + Vector2(-12, -12), p + Vector2(2, -19), p + Vector2(17, -8), p + Vector2(19, 7), p + Vector2(4, 15), p + Vector2(-12, 12)])
 	draw_colored_polygon(shape, Color("73796a"))
 	draw_polyline(PackedVector2Array([shape[0], shape[1], shape[2], shape[3]]), Color("a6a894"), 3.0)
@@ -345,7 +350,7 @@ func _draw_crate(p: Vector2) -> void:
 	draw_circle(p, 4.0, Color("e1c28a"))
 
 func _draw_bush(p: Vector2, seed: int) -> void:
-	draw_ellipse(p + Vector2(3, 8), Vector2(23, 10), Color(0, 0, 0, 0.16))
+	_draw_oval(p + Vector2(3, 8), Vector2(23, 10), Color(0, 0, 0, 0.16))
 	draw_circle(p, 18, Color("294b30"))
 	draw_circle(p + Vector2(-10, -4), 12, Color("3c6338"))
 	draw_circle(p + Vector2(9, -6), 13, Color("456e3e"))
@@ -354,7 +359,7 @@ func _draw_bush(p: Vector2, seed: int) -> void:
 
 func _draw_enemy() -> void:
 	var pulse := sin(elapsed * 4.0) * 2.0
-	draw_ellipse(enemy_pos + Vector2(0, 13), Vector2(30, 16), Color(0, 0, 0, 0.28))
+	_draw_oval(enemy_pos + Vector2(0, 13), Vector2(30, 16), Color(0, 0, 0, 0.28))
 	draw_circle(enemy_pos, 25.0 + pulse, Color("70423b"))
 	draw_circle(enemy_pos + Vector2(-10, -7), 11, Color("94594b"))
 	draw_circle(enemy_pos + Vector2(10, -7), 11, Color("94594b"))
@@ -368,19 +373,19 @@ func _draw_survivor() -> void:
 	var walking := move_vector.length() > 0.1
 	var bob := sin(elapsed * 12.0) * 2.5 if walking else 0.0
 	var step := sin(elapsed * 12.0) * 4.0 if walking else 0.0
-	draw_ellipse(player_pos + Vector2(0, 19), Vector2(24, 13), Color(0, 0, 0, 0.30))
+	_draw_oval(player_pos + Vector2(0, 19), Vector2(24, 13), Color(0, 0, 0, 0.30))
 	# Mochila visible detrás del cuerpo.
 	draw_rect(Rect2(player_pos + Vector2(10, -10 + bob), Vector2(13, 22)), Color("76533a"))
 	draw_rect(Rect2(player_pos + Vector2(12, -7 + bob), Vector2(9, 15)), Color("b58a52"))
 	# Piernas y botas.
 	draw_line(player_pos + Vector2(-7, 9 + bob), player_pos + Vector2(-9 - step, 20 + bob), Color("343b32"), 7.0)
 	draw_line(player_pos + Vector2(6, 9 + bob), player_pos + Vector2(8 + step, 20 + bob), Color("343b32"), 7.0)
-	draw_ellipse(player_pos + Vector2(-10 - step, 21 + bob), Vector2(7, 4), Color("272d29"))
-	draw_ellipse(player_pos + Vector2(9 + step, 21 + bob), Vector2(7, 4), Color("272d29"))
+	_draw_oval(player_pos + Vector2(-10 - step, 21 + bob), Vector2(7, 4), Color("272d29"))
+	_draw_oval(player_pos + Vector2(9 + step, 21 + bob), Vector2(7, 4), Color("272d29"))
 	# Brazos y chaqueta.
 	draw_line(player_pos + Vector2(-10, -5 + bob), player_pos + Vector2(-16, 8 + bob), Color("c08a55"), 7.0)
 	draw_line(player_pos + Vector2(9, -5 + bob), player_pos + Vector2(15, 7 + bob), Color("c08a55"), 7.0)
-	draw_rounded_rect(Rect2(player_pos + Vector2(-11, -12 + bob), Vector2(22, 25)), 5.0, Color("3f6570"))
+	draw_rect(Rect2(player_pos + Vector2(-11, -12 + bob), Vector2(22, 25)), Color("3f6570"))
 	draw_line(player_pos + Vector2(0, -9 + bob), player_pos + Vector2(0, 9 + bob), Color("d0b17c"), 2.0)
 	# Cuello, cabeza, cabello y rasgos.
 	draw_rect(Rect2(player_pos + Vector2(-4, -17 + bob), Vector2(8, 8)), Color("b77f59"))
