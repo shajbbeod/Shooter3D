@@ -12,6 +12,7 @@ var health := 100
 var wood := 0
 var stone := 0
 var supplies := 0
+var crafted_items: Dictionary = {"hacha": 0, "pico": 0, "botiquin": 0}
 var shelter_stage := 0
 var shelter_site := Vector2(820, 520)
 var placed_parts: Array[Dictionary] = []
@@ -46,6 +47,16 @@ var build_button: Button
 var piece_button: Button
 var rotate_button: Button
 var restart_button: Button
+var inventory_button: Button
+var crafting_button: Button
+var inventory_panel: PanelContainer
+var inventory_label: Label
+var crafting_panel: PanelContainer
+var crafting_status: Label
+var craft_axe_button: Button
+var craft_pickaxe_button: Button
+var craft_medkit_button: Button
+var use_medkit_button: Button
 var hud_layer: CanvasLayer
 
 func _ready() -> void:
@@ -142,6 +153,17 @@ func _build_hud() -> void:
 	restart_button.pressed.connect(_restart_game)
 	restart_button.visible = false
 	hud_layer.add_child(restart_button)
+
+	inventory_button = _make_button("MOCHILA", Color("536b70"))
+	inventory_button.custom_minimum_size = Vector2(150, 54)
+	inventory_button.pressed.connect(_toggle_inventory)
+	hud_layer.add_child(inventory_button)
+	crafting_button = _make_button("FABRICAR", Color("806746"))
+	crafting_button.custom_minimum_size = Vector2(150, 54)
+	crafting_button.pressed.connect(_toggle_crafting)
+	hud_layer.add_child(crafting_button)
+	_build_inventory_panel()
+	_build_crafting_panel()
 	_update_hud()
 
 func _apply_panel_style(panel: Control, fill: Color, border_color: Color) -> void:
@@ -190,6 +212,10 @@ func _layout_hud() -> void:
 	piece_button.position = Vector2(size.x - 190, size.y - 314)
 	rotate_button.position = Vector2(size.x - 190, size.y - 388)
 	restart_button.position = Vector2((size.x - 190) * 0.5, size.y * 0.58)
+	inventory_button.position = Vector2(size.x - 170, 16)
+	crafting_button.position = Vector2(size.x - 170, 78)
+	inventory_panel.position = (size - inventory_panel.size) * 0.5
+	crafting_panel.position = (size - crafting_panel.size) * 0.5
 	message_label.position = Vector2(size.x * 0.30, 22)
 	message_label.size = Vector2(size.x * 0.48, 42)
 
@@ -359,14 +385,17 @@ func _gather() -> void:
 		message = "Caja abierta: +3 madera y +1 suministro."
 	elif nearest_distance == tree_distance:
 		trees.remove_at(tree_index)
-		wood += 2
-		message = "Recogiste +2 madera del árbol."
+		var wood_gained := 2 + (1 if crafted_items["hacha"] > 0 else 0)
+		wood += wood_gained
+		message = "Recogiste +%d madera del árbol." % wood_gained
 	else:
 		rocks.remove_at(rock_index)
-		stone += 2
-		message = "Recogiste +2 piedra de la roca."
+		var stone_gained := 2 + (1 if crafted_items["pico"] > 0 else 0)
+		stone += stone_gained
+		message = "Recogiste +%d piedra de la roca." % stone_gained
 	message_time = 3.0
 	_update_hud()
+	_refresh_inventory_panel()
 	queue_redraw()
 
 func _build_shelter() -> void:
@@ -508,7 +537,131 @@ func _draw_placed_parts() -> void:
 func _update_hud() -> void:
 	if is_instance_valid(status_label):
 		status_label.text = "SALUD %d   |   MADERA %d   |   PIEDRA %d   |   SUMINISTROS %d" % [health, wood, stone, supplies]
+	_refresh_inventory_panel()
 	if is_instance_valid(mission_label):
 		mission_label.text = "REFUGIO: %s   •   cajas %d/3   •   piezas %d" % [["solar vacío", "cimientos", "paredes", "terminado"][shelter_stage], mini(crates_found, 3), placed_parts.size()]
 	if is_instance_valid(message_label):
 		message_label.text = message
+
+
+func _build_inventory_panel() -> void:
+	inventory_panel = PanelContainer.new()
+	inventory_panel.custom_minimum_size = Vector2(440, 350)
+	inventory_panel.visible = false
+	_apply_panel_style(inventory_panel, Color(0.055, 0.085, 0.075, 0.97), Color("b2a17b"))
+	hud_layer.add_child(inventory_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	inventory_panel.add_child(box)
+	var title := Label.new()
+	title.text = "MOCHILA Y RECURSOS"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color("f2e8ce"))
+	box.add_child(title)
+	inventory_label = Label.new()
+	inventory_label.add_theme_font_size_override("font_size", 19)
+	inventory_label.add_theme_color_override("font_color", Color("e2d8bf"))
+	box.add_child(inventory_label)
+	use_medkit_button = _make_button("USAR BOTIQUÍN", Color("687b55"))
+	use_medkit_button.pressed.connect(_use_medkit)
+	box.add_child(use_medkit_button)
+	var close_button := _make_button("CERRAR", Color("596b75"))
+	close_button.pressed.connect(func(): inventory_panel.visible = false)
+	box.add_child(close_button)
+	_refresh_inventory_panel()
+
+func _build_crafting_panel() -> void:
+	crafting_panel = PanelContainer.new()
+	crafting_panel.custom_minimum_size = Vector2(460, 410)
+	crafting_panel.visible = false
+	_apply_panel_style(crafting_panel, Color(0.055, 0.085, 0.075, 0.98), Color("b2a17b"))
+	hud_layer.add_child(crafting_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	crafting_panel.add_child(box)
+	var title := Label.new()
+	title.text = "MESA DE FABRICACIÓN"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color("f2e8ce"))
+	box.add_child(title)
+	crafting_status = Label.new()
+	crafting_status.text = "Usa los materiales que has recogido."
+	crafting_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crafting_status.add_theme_color_override("font_color", Color("d8c9a5"))
+	box.add_child(crafting_status)
+	craft_axe_button = _make_button("HACHA  |  5 madera + 2 piedra", Color("806746"))
+	craft_axe_button.pressed.connect(func(): _craft_item("hacha"))
+	box.add_child(craft_axe_button)
+	craft_pickaxe_button = _make_button("PICO  |  4 madera + 3 piedra", Color("806746"))
+	craft_pickaxe_button.pressed.connect(func(): _craft_item("pico"))
+	box.add_child(craft_pickaxe_button)
+	craft_medkit_button = _make_button("BOTIQUÍN  |  1 madera + 2 suministros", Color("687b55"))
+	craft_medkit_button.pressed.connect(func(): _craft_item("botiquin"))
+	box.add_child(craft_medkit_button)
+	var close_button := _make_button("CERRAR", Color("596b75"))
+	close_button.pressed.connect(func(): crafting_panel.visible = false)
+	box.add_child(close_button)
+	_refresh_inventory_panel()
+
+func _toggle_inventory() -> void:
+	inventory_panel.visible = not inventory_panel.visible
+	if inventory_panel.visible:
+		crafting_panel.visible = false
+	_refresh_inventory_panel()
+
+func _toggle_crafting() -> void:
+	crafting_panel.visible = not crafting_panel.visible
+	if crafting_panel.visible:
+		inventory_panel.visible = false
+	_refresh_inventory_panel()
+
+func _refresh_inventory_panel() -> void:
+	if is_instance_valid(inventory_label):
+		inventory_label.text = "Madera: %d\nPiedra: %d\nSuministros: %d\n\nHachas: %d\nPicos: %d\nBotiquines: %d" % [wood, stone, supplies, crafted_items["hacha"], crafted_items["pico"], crafted_items["botiquin"]]
+	if is_instance_valid(use_medkit_button):
+		use_medkit_button.disabled = crafted_items["botiquin"] <= 0 or health >= 100
+	if is_instance_valid(crafting_status):
+		crafting_status.text = "Materiales disponibles: %d madera  •  %d piedra  •  %d suministros" % [wood, stone, supplies]
+
+func _craft_item(item: String) -> void:
+	var cost_wood := 0
+	var cost_stone := 0
+	var cost_supplies := 0
+	match item:
+		"hacha":
+			cost_wood = 5
+			cost_stone = 2
+		"pico":
+			cost_wood = 4
+			cost_stone = 3
+		"botiquin":
+			cost_wood = 1
+			cost_supplies = 2
+	if wood < cost_wood or stone < cost_stone or supplies < cost_supplies:
+		crafting_status.text = "No tienes materiales suficientes para fabricar eso."
+		return
+	wood -= cost_wood
+	stone -= cost_stone
+	supplies -= cost_supplies
+	crafted_items[item] += 1
+	crafting_status.text = "¡Fabricaste: %s!" % item.capitalize()
+	message = "Objeto fabricado: %s." % item.capitalize()
+	message_time = 2.5
+	_update_hud()
+	_refresh_inventory_panel()
+
+func _use_medkit() -> void:
+	if crafted_items["botiquin"] <= 0:
+		return
+	if health >= 100:
+		message = "Tu salud ya está completa."
+		message_time = 2.0
+		return
+	crafted_items["botiquin"] -= 1
+	health = mini(100, health + 35)
+	message = "Usaste un botiquín y recuperaste salud."
+	message_time = 2.5
+	_update_hud()
+	_refresh_inventory_panel()
