@@ -80,11 +80,11 @@ func _ready() -> void:
 	queue_redraw()
 
 func _build_world() -> void:
-	for i in range(34):
+	for i in range(58):
 		var x := 100.0 + float((i * 317) % 1980)
 		var y := 100.0 + float((i * 197) % 1190)
 		trees.append(Vector2(x, y))
-	for i in range(18):
+	for i in range(26):
 		var x := 130.0 + float((i * 431) % 1900)
 		var y := 120.0 + float((i * 283) % 1160)
 		rocks.append(Vector2(x, y))
@@ -277,7 +277,7 @@ func _draw() -> void:
 		var y := float((i * 127 + 43) % int(WORLD_SIZE.y))
 		var shade := Color("#62794b") if i % 3 == 0 else Color("#49613d")
 		draw_circle(Vector2(x, y), float(14 + (i % 6) * 8), Color(shade, 0.22))
-	for i in range(240):
+	for i in range(520):
 		var p := Vector2(float((i * 149 + 230) % 2100 + 40), float((i * 211 + 90) % 1300 + 40))
 		_draw_grass(p, i)
 	# Senderos de tierra con bordes irregulares.
@@ -296,7 +296,7 @@ func _draw() -> void:
 		_draw_rock(rock)
 	for crate in crates:
 		_draw_crate(crate)
-	for i in range(64):
+	for i in range(110):
 		var p := Vector2(float((i * 271 + 180) % 2100 + 45), float((i * 163 + 310) % 1300 + 45))
 		if p.distance_to(player_pos) > 90.0:
 			_draw_bush(p, i)
@@ -320,20 +320,25 @@ func _draw_grass(p: Vector2, seed: int) -> void:
 		draw_circle(p + Vector2(12, -16), 3.5, Color("#e4ce91"))
 
 func _draw_tree(p: Vector2) -> void:
-	# Árbol de copa irregular con varias capas, borde de luz y tronco visible.
-	_draw_oval(p + Vector2(5, 27), Vector2(39, 20), Color(0, 0, 0, 0.27))
-	draw_rect(Rect2(p + Vector2(-10, 1), Vector2(20, 42)), Color("#5b402b"))
-	draw_rect(Rect2(p + Vector2(-4, 5), Vector2(8, 34)), Color("#98704a"))
-	var canopy := PackedVector2Array([p + Vector2(-34, 3), p + Vector2(-38, -18), p + Vector2(-24, -38), p + Vector2(-5, -43), p + Vector2(15, -38), p + Vector2(35, -20), p + Vector2(38, 2), p + Vector2(23, 23), p + Vector2(0, 31), p + Vector2(-24, 22)])
-	draw_colored_polygon(canopy, Color("#24452e"))
-	draw_circle(p + Vector2(-16, -18), 24, Color("#315b38"))
-	draw_circle(p + Vector2(12, -23), 26, Color("#3e6c40"))
-	draw_circle(p + Vector2(0, 1), 27, Color("#2b5033"))
-	draw_circle(p + Vector2(-13, -29), 9, Color("#789653"))
-	draw_circle(p + Vector2(15, -32), 8, Color("#718d4e"))
-	draw_circle(p + Vector2(1, -8), 7, Color("#587b43"))
-	draw_polyline(PackedVector2Array([canopy[1], canopy[2], canopy[3], canopy[4], canopy[5]]), Color("#82975a", 0.8), 3.0)
-	draw_arc(p + Vector2(-2, -4), 33, PI, TAU, 22, Color("#182f24", 0.55), 3.0)
+	# Copas en capas y tronco visible, con variación de tamaño.
+	var variant := int(absf(sin(p.x * 0.013 + p.y * 0.021)) * 100.0) % 4
+	var scale_factor := 0.88 + float(variant) * 0.12
+	var crown := 39.0 * scale_factor
+	_draw_oval(p + Vector2(5, crown * 0.72), Vector2(crown, crown * 0.48), Color(0, 0, 0, 0.30))
+	draw_rect(Rect2(p + Vector2(-10, 0), Vector2(20, 46) * scale_factor), Color("#503a2a"))
+	draw_rect(Rect2(p + Vector2(-4, 4), Vector2(8, 37) * scale_factor), Color("#98704a"))
+	draw_line(p + Vector2(0, 20), p + Vector2(-19, -9) * scale_factor, Color("#765137"), 6.0 * scale_factor)
+	draw_line(p + Vector2(0, 12), p + Vector2(18, -14) * scale_factor, Color("#765137"), 6.0 * scale_factor)
+	draw_circle(p + Vector2(0, -12) * scale_factor, crown, Color("#1e402b"))
+	draw_circle(p + Vector2(-20, -20) * scale_factor, crown * 0.66, Color("#315b38"))
+	draw_circle(p + Vector2(20, -24) * scale_factor, crown * 0.70, Color("#3e6c40"))
+	draw_circle(p + Vector2(-2, 5) * scale_factor, crown * 0.68, Color("#2b5033"))
+	draw_circle(p + Vector2(-17, -33) * scale_factor, crown * 0.24, Color("#789653"))
+	draw_circle(p + Vector2(17, -37) * scale_factor, crown * 0.21, Color("#718d4e"))
+	draw_circle(p + Vector2(3, -13) * scale_factor, crown * 0.18, Color("#587b43"))
+	draw_arc(p + Vector2(-2, -10) * scale_factor, crown * 0.86, PI, TAU, 26, Color("#82975a", 0.8), 3.0 * scale_factor)
+	if variant == 3:
+		draw_circle(p + Vector2(0, -52) * scale_factor, 7.0, Color("#a6b66c"))
 
 func _draw_rock(p: Vector2) -> void:
 	_draw_oval(p + Vector2(5, 12), Vector2(26, 14), Color(0, 0, 0, 0.23))
@@ -577,23 +582,34 @@ func _input(event: InputEvent) -> void:
 
 func _draw_shelter() -> void:
 	var plot := Rect2(shelter_site - Vector2(105, 78), Vector2(210, 156))
-	draw_rect(plot, Color("4a5144"), false, 4)
+	draw_rect(plot, Color("#4a5144"), false, 4)
 	if shelter_stage == 0:
 		draw_rect(plot, Color(0.65, 0.58, 0.39, 0.16))
-		draw_string(ThemeDB.fallback_font, shelter_site + Vector2(-66, 5), "SOLAR VACÍO", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("e6d6ac"))
+		draw_string(ThemeDB.fallback_font, shelter_site + Vector2(-66, 5), "SOLAR VACÍO", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#e6d6ac"))
 		return
-	# Cimientos, paredes y techo aparecen únicamente al gastar materiales.
-	draw_rect(Rect2(shelter_site - Vector2(92, 64), Vector2(184, 128)), Color("897653"))
-	draw_rect(Rect2(shelter_site - Vector2(92, 64), Vector2(184, 128)), Color("c4a878"), false, 5)
+	# Piso de madera con tablones y borde.
+	draw_rect(Rect2(shelter_site - Vector2(92, 64), Vector2(184, 128)), Color("#897653"))
+	for plank in range(5):
+		var y := -52.0 + float(plank) * 25.0
+		draw_line(shelter_site + Vector2(-86, y), shelter_site + Vector2(86, y), Color("#a98c61", 0.65), 2.0)
+	draw_rect(Rect2(shelter_site - Vector2(92, 64), Vector2(184, 128)), Color("#c4a878"), false, 5)
 	if shelter_stage >= 2:
-		draw_rect(Rect2(shelter_site - Vector2(92, 64), Vector2(184, 15)), Color("604b35"))
-		draw_rect(Rect2(shelter_site - Vector2(92, 49), Vector2(15, 98)), Color("604b35"))
-		draw_rect(Rect2(shelter_site + Vector2(77, -49), Vector2(15, 98)), Color("604b35"))
-		draw_rect(Rect2(shelter_site + Vector2(-20, 20), Vector2(40, 44)), Color("342d26"))
+		draw_rect(Rect2(shelter_site - Vector2(92, 64), Vector2(184, 15)), Color("#604b35"))
+		draw_rect(Rect2(shelter_site - Vector2(92, -49), Vector2(15, 98)), Color("#604b35"))
+		draw_rect(Rect2(shelter_site + Vector2(77, -49), Vector2(15, 98)), Color("#604b35"))
+		draw_rect(Rect2(shelter_site + Vector2(-20, 20), Vector2(40, 44)), Color("#342d26"))
+		# Ventanas con marcos y reflejos.
+		for wx in [-70.0, 34.0]:
+			draw_rect(Rect2(shelter_site + Vector2(wx, -38), Vector2(38, 32)), Color("#8eb1a3"))
+			draw_rect(Rect2(shelter_site + Vector2(wx, -38), Vector2(38, 32)), Color("#d2bd8b"), false, 4.0)
+			draw_line(shelter_site + Vector2(wx + 19, -37), shelter_site + Vector2(wx + 19, -7), Color("#76563c"), 3.0)
+			draw_line(shelter_site + Vector2(wx + 1, -22), shelter_site + Vector2(wx + 37, -22), Color("#76563c"), 3.0)
 	if shelter_stage >= 3:
-		var roof := PackedVector2Array([shelter_site + Vector2(-112, -58), shelter_site + Vector2(0, -118), shelter_site + Vector2(112, -58)])
-		draw_colored_polygon(roof, Color("76563c"))
-		draw_polyline(PackedVector2Array([roof[0], roof[1], roof[2]]), Color("c49b67"), 7.0)
+		var roof := PackedVector2Array([shelter_site + Vector2(-118, -58), shelter_site + Vector2(0, -128), shelter_site + Vector2(118, -58)])
+		draw_colored_polygon(roof, Color("#68472f"))
+		draw_colored_polygon(PackedVector2Array([roof[0], roof[1], shelter_site + Vector2(0, -103), shelter_site + Vector2(-100, -52)]), Color("#805b3d"))
+		draw_polyline(PackedVector2Array([roof[0], roof[1], roof[2]]), Color("#c49b67"), 8.0)
+		draw_line(shelter_site + Vector2(-96, -57), shelter_site + Vector2(96, -57), Color("#a77b50"), 5.0)
 	_draw_placed_parts()
 
 func _draw_placed_parts() -> void:
