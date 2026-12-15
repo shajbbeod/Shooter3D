@@ -19,6 +19,7 @@ var joystick_vector := Vector2.ZERO
 var elapsed := 0.0
 var damage_cooldown := 0.0
 var defend_cooldown := 0.0
+var heal_accumulator := 0.0
 var game_finished := false
 var message := "MISIÓN: busca suministros para preparar el refugio."
 var message_time := 6.0
@@ -202,7 +203,10 @@ func _process(delta: float) -> void:
 				restart_button.visible = true
 	# El refugio permite recuperar salud poco a poco.
 	if player_pos.distance_to(Vector2(820, 520)) < 105.0 and health < 100:
-		health = mini(100, health + int(10.0 * delta))
+		heal_accumulator += delta
+		if heal_accumulator >= 0.1:
+			health = mini(100, health + 1)
+			heal_accumulator -= 0.1
 		if message_time <= 0.0:
 			message = "Estás en el refugio: recuperando salud."
 			message_time = 1.0
