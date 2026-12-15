@@ -63,7 +63,14 @@ jobs:
           EOF
 
       - name: Verify Godot project
-        run: '"$GODOT_BIN" --headless --path . --editor --quit'
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --path . --editor --quit 2>&1 | tee godot-verify.log
+          if grep -Eq 'SCRIPT ERROR:|ERROR: Failed to load script' godot-verify.log; then
+            echo "Godot reported script loading or parsing errors."
+            exit 1
+          fi
 
       - name: Export Android debug APK
         run: '"$GODOT_BIN" --headless --path . --export-debug Android SombrasDelUltimoRefugio-debug.apk'
