@@ -439,8 +439,8 @@ func _input(event: InputEvent) -> void:
 		message = "Construye cerca de tu personaje y del refugio."
 		message_time = 2.0
 		return
-	var cost_wood := [4, 3, 5, 3, 6][selected_piece]
-	var cost_stone := [0, 1, 0, 2, 0][selected_piece]
+	var cost_wood: int = [4, 3, 5, 3, 6][selected_piece]
+	var cost_stone: int = [0, 1, 0, 2, 0][selected_piece]
 	if wood < cost_wood or stone < cost_stone:
 		message = "Faltan materiales: " + str(cost_wood) + " madera y " + str(cost_stone) + " piedra."
 		message_time = 2.5
