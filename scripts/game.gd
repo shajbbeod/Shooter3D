@@ -431,7 +431,7 @@ func _input(event: InputEvent) -> void:
 	# Reservar los bordes para joystick y botones del HUD.
 	if screen_pos.x < viewport_size.x * 0.43 or screen_pos.x > viewport_size.x - 205.0:
 		return
-	if screen_pos.y < 100.0 or screen_pos.y > viewport_size.y - 405.0:
+	if screen_pos.y < 80.0 or screen_pos.y > viewport_size.y - 12.0:
 		return
 	var world_pos: Vector2 = get_canvas_transform().affine_inverse() * screen_pos
 	world_pos = Vector2(round(world_pos.x / 48.0) * 48.0, round(world_pos.y / 48.0) * 48.0)
