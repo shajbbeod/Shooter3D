@@ -17,6 +17,9 @@ var joystick_id := -1
 var joystick_origin := Vector2(112, 590)
 var joystick_vector := Vector2.ZERO
 var elapsed := 0.0
+var damage_cooldown := 0.0
+var defend_cooldown := 0.0
+var game_finished := false
 var message := "MISIÓN: busca suministros para preparar el refugio."
 var message_time := 6.0
 var trees: Array[Vector2] = []
@@ -30,6 +33,7 @@ var joystick_base: Panel
 var joystick_knob: Panel
 var gather_button: Button
 var defend_button: Button
+var restart_button: Button
 var hud_layer: CanvasLayer
 
 func _ready() -> void:
@@ -113,6 +117,10 @@ func _build_hud() -> void:
 	defend_button = _make_button("DEFENDER", Color("6c7770"))
 	defend_button.pressed.connect(_attack)
 	hud_layer.add_child(defend_button)
+	restart_button = _make_button("REINTENTAR", Color("526b58"))
+	restart_button.pressed.connect(_restart_game)
+	restart_button.visible = false
+	hud_layer.add_child(restart_button)
 	_update_hud()
 
 func _apply_panel_style(panel: Control, fill: Color, border_color: Color) -> void:
@@ -157,11 +165,18 @@ func _layout_hud() -> void:
 	joystick_knob.size = Vector2(48, 48)
 	gather_button.position = Vector2(size.x - 190, size.y - 166)
 	defend_button.position = Vector2(size.x - 190, size.y - 88)
+	restart_button.position = Vector2((size.x - 190) * 0.5, size.y * 0.58)
 	message_label.position = Vector2(size.x * 0.30, 22)
 	message_label.size = Vector2(size.x * 0.48, 42)
 
 func _process(delta: float) -> void:
 	elapsed += delta
+	if game_finished:
+		_update_hud()
+		queue_redraw()
+		return
+	damage_cooldown = maxf(0.0, damage_cooldown - delta)
+	defend_cooldown = maxf(0.0, defend_cooldown - delta)
 	var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if joystick_vector.length() > 0.12:
 		input_dir = joystick_vector
@@ -176,10 +191,21 @@ func _process(delta: float) -> void:
 		var toward := player_pos - enemy_pos
 		if toward.length() > 58:
 			enemy_pos += toward.normalized() * ENEMY_SPEED * delta
-		elif randf() < 0.008:
-			health = maxi(0, health - 4)
-			message = "¡Cuidado! La criatura se acercó demasiado."
+		elif damage_cooldown <= 0.0:
+			health = maxi(0, health - 8)
+			damage_cooldown = 1.25
+			message = "¡La criatura te alcanzó! Busca refugio."
 			message_time = 2.0
+			if health <= 0:
+				game_finished = true
+				message = "TE QUEDASTE SIN ENERGÍA. Inténtalo de nuevo."
+				restart_button.visible = true
+	# El refugio permite recuperar salud poco a poco.
+	if player_pos.distance_to(Vector2(820, 520)) < 105.0 and health < 100:
+		health = mini(100, health + int(10.0 * delta))
+		if message_time <= 0.0:
+			message = "Estás en el refugio: recuperando salud."
+			message_time = 1.0
 	if message_time > 0:
 		message_time -= delta
 	else:
@@ -274,14 +300,20 @@ func _update_joystick_visual() -> void:
 func _attack() -> void:
 	if enemy_hp <= 0:
 		message = "La zona está despejada. Sigue explorando."
-	elif player_pos.distance_to(enemy_pos) < INTERACT_DISTANCE:
+	elif player_pos.distance_to(enemy_pos) < INTERACT_DISTANCE and defend_cooldown <= 0.0:
 		enemy_hp -= 1
+		defend_cooldown = 0.7
 		message = "¡Te defendiste! La amenaza retrocede."
 		if enemy_hp <= 0:
 			message = "Zona segura por ahora. Continúa buscando cajas."
+	elif player_pos.distance_to(enemy_pos) < INTERACT_DISTANCE:
+		message = "Espera un momento antes de volver a defenderte."
 	else:
 		message = "La amenaza está lejos. Acércate con cuidado."
 	message_time = 2.5
+
+func _restart_game() -> void:
+	get_tree().reload_current_scene()
 
 func _gather() -> void:
 	var closest_index := -1
@@ -298,7 +330,9 @@ func _gather() -> void:
 		crates_found += 1
 		message = "Recursos encontrados: +3 madera y +1 suministro."
 		if crates_found >= 3:
-			message = "¡Objetivo cumplido! Encontraste los suministros necesarios."
+			message = "¡MISIÓN CUMPLIDA! Encontraste los suministros necesarios."
+			game_finished = true
+			restart_button.visible = true
 	else:
 		message = "No hay cajas cerca. Busca los iconos de cajas en el bosque."
 	message_time = 3.0
