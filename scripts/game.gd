@@ -14,6 +14,11 @@ var stone := 0
 var supplies := 0
 var shelter_stage := 0
 var shelter_site := Vector2(820, 520)
+var placed_parts: Array[Dictionary] = []
+var build_mode := false
+var selected_piece := 1
+var build_rotation := 0.0
+const PIECE_NAMES := ["SUELO", "PARED", "PUERTA", "VENTANA", "TECHO"]
 var crates_found := 0
 var move_vector := Vector2.ZERO
 var joystick_id := -1
@@ -38,6 +43,8 @@ var joystick_knob: Panel
 var gather_button: Button
 var defend_button: Button
 var build_button: Button
+var piece_button: Button
+var rotate_button: Button
 var restart_button: Button
 var hud_layer: CanvasLayer
 
@@ -125,6 +132,12 @@ func _build_hud() -> void:
 	build_button = _make_button("CONSTRUIR", Color("657d59"))
 	build_button.pressed.connect(_build_shelter)
 	hud_layer.add_child(build_button)
+	piece_button = _make_button("PIEZA: PARED", Color("78664d"))
+	piece_button.pressed.connect(_cycle_piece)
+	hud_layer.add_child(piece_button)
+	rotate_button = _make_button("GIRAR", Color("596b75"))
+	rotate_button.pressed.connect(_rotate_piece)
+	hud_layer.add_child(rotate_button)
 	restart_button = _make_button("REINTENTAR", Color("526b58"))
 	restart_button.pressed.connect(_restart_game)
 	restart_button.visible = false
@@ -174,6 +187,8 @@ func _layout_hud() -> void:
 	gather_button.position = Vector2(size.x - 190, size.y - 166)
 	defend_button.position = Vector2(size.x - 190, size.y - 88)
 	build_button.position = Vector2(size.x - 190, size.y - 240)
+	piece_button.position = Vector2(size.x - 190, size.y - 314)
+	rotate_button.position = Vector2(size.x - 190, size.y - 388)
 	restart_button.position = Vector2((size.x - 190) * 0.5, size.y * 0.58)
 	message_label.position = Vector2(size.x * 0.30, 22)
 	message_label.size = Vector2(size.x * 0.48, 42)
@@ -355,34 +370,91 @@ func _gather() -> void:
 	queue_redraw()
 
 func _build_shelter() -> void:
-	if player_pos.distance_to(shelter_site) > 175.0:
-		message = "Acércate al solar marcado para construir tu refugio."
-	elif shelter_stage == 0:
-		if wood >= 6 and stone >= 4:
+	if shelter_stage < 3:
+		if player_pos.distance_to(shelter_site) > 175.0:
+			message = "Acércate al solar marcado para construir tu refugio."
+		elif shelter_stage == 0 and wood >= 6 and stone >= 4:
 			wood -= 6
 			stone -= 4
 			shelter_stage = 1
 			message = "¡Cimientos construidos! Ahora levanta las paredes."
-		else:
+		elif shelter_stage == 0:
 			message = "Necesitas 6 madera y 4 piedra para los cimientos."
-	elif shelter_stage == 1:
-		if wood >= 10 and stone >= 2:
+		elif shelter_stage == 1 and wood >= 10 and stone >= 2:
 			wood -= 10
 			stone -= 2
 			shelter_stage = 2
 			message = "¡Paredes levantadas! Falta construir el techo."
-		else:
+		elif shelter_stage == 1:
 			message = "Necesitas 10 madera y 2 piedra para las paredes."
-	elif shelter_stage == 2:
-		if wood >= 8:
+		elif shelter_stage == 2 and wood >= 8:
 			wood -= 8
 			shelter_stage = 3
-			message = "¡REFUGIO TERMINADO! Ahora puedes recuperarte aquí."
-		else:
+			message = "¡REFUGIO TERMINADO! Activa construcción libre para ampliarlo."
+		elif shelter_stage == 2:
 			message = "Necesitas 8 madera para terminar el techo."
 	else:
-		message = "Tu refugio está completo. Más adelante podrás mejorarlo."
+		build_mode = not build_mode
+		message = "Modo construcción: toca un lugar cercano para colocar " + PIECE_NAMES[selected_piece].to_lower() + "." if build_mode else "Modo construcción desactivado."
+	build_button.text = "CANCELAR" if build_mode else "CONSTRUIR"
 	message_time = 3.0
+	_update_hud()
+	queue_redraw()
+
+func _cycle_piece() -> void:
+	selected_piece = (selected_piece + 1) % PIECE_NAMES.size()
+	piece_button.text = "PIEZA: " + PIECE_NAMES[selected_piece]
+	message = "Pieza seleccionada: " + PIECE_NAMES[selected_piece].to_lower()
+	message_time = 2.0
+
+func _rotate_piece() -> void:
+	build_rotation += PI / 2.0
+	if build_rotation >= TAU:
+		build_rotation = 0.0
+	message = "Orientación de pieza cambiada."
+	message_time = 1.5
+
+func _input(event: InputEvent) -> void:
+	if not build_mode or shelter_stage < 3 or game_finished:
+		return
+	var screen_pos := Vector2.ZERO
+	var pressed := false
+	if event is InputEventScreenTouch:
+		screen_pos = event.position
+		pressed = event.pressed
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		screen_pos = event.position
+		pressed = event.pressed
+	if not pressed:
+		return
+	var viewport_size := get_viewport_rect().size
+	# Reservar los bordes para joystick y botones del HUD.
+	if screen_pos.x < viewport_size.x * 0.43 or screen_pos.x > viewport_size.x - 205.0:
+		return
+	if screen_pos.y < 100.0 or screen_pos.y > viewport_size.y - 405.0:
+		return
+	var world_pos: Vector2 = get_canvas_transform().affine_inverse() * screen_pos
+	world_pos = Vector2(round(world_pos.x / 48.0) * 48.0, round(world_pos.y / 48.0) * 48.0)
+	if world_pos.distance_to(player_pos) > 300.0 or world_pos.distance_to(shelter_site) > 560.0:
+		message = "Construye cerca de tu personaje y del refugio."
+		message_time = 2.0
+		return
+	var cost_wood := [4, 3, 5, 3, 6][selected_piece]
+	var cost_stone := [0, 1, 0, 2, 0][selected_piece]
+	if wood < cost_wood or stone < cost_stone:
+		message = "Faltan materiales: " + str(cost_wood) + " madera y " + str(cost_stone) + " piedra."
+		message_time = 2.5
+		return
+	for part in placed_parts:
+		if Vector2(part["position"]).distance_to(world_pos) < 30.0:
+			message = "Ese espacio ya está ocupado."
+			message_time = 2.0
+			return
+	wood -= cost_wood
+	stone -= cost_stone
+	placed_parts.append({"kind": selected_piece, "position": world_pos, "rotation": build_rotation})
+	message = PIECE_NAMES[selected_piece].capitalize() + " colocada. Puedes seguir construyendo."
+	message_time = 2.0
 	_update_hud()
 	queue_redraw()
 
@@ -405,11 +477,38 @@ func _draw_shelter() -> void:
 		var roof := PackedVector2Array([shelter_site + Vector2(-112, -58), shelter_site + Vector2(0, -118), shelter_site + Vector2(112, -58)])
 		draw_colored_polygon(roof, Color("76563c"))
 		draw_polyline(PackedVector2Array([roof[0], roof[1], roof[2]]), Color("c49b67"), 7.0)
+	_draw_placed_parts()
+
+func _draw_placed_parts() -> void:
+	for part in placed_parts:
+		var p: Vector2 = part["position"]
+		var kind: int = part["kind"]
+		var rotation: float = part["rotation"]
+		draw_set_transform(p, rotation, Vector2.ONE)
+		match kind:
+			0:
+				draw_rect(Rect2(-24, -24, 48, 48), Color("9b8964"))
+				draw_rect(Rect2(-24, -24, 48, 48), Color("d1b98b"), false, 3)
+			1:
+				draw_rect(Rect2(-24, -7, 48, 14), Color("76543a"))
+				draw_rect(Rect2(-24, -7, 48, 14), Color("c49b67"), false, 2)
+			2:
+				draw_rect(Rect2(-24, -8, 48, 16), Color("4b382a"))
+				draw_rect(Rect2(-20, -5, 40, 10), Color("a77c48"))
+				draw_circle(Vector2(13, 0), 2.5, Color("f0d58e"))
+			3:
+				draw_rect(Rect2(-24, -8, 48, 16), Color("76543a"))
+				draw_rect(Rect2(-15, -5, 30, 10), Color("9bb9b4"))
+				draw_rect(Rect2(-15, -5, 30, 10), Color("e2d9b8"), false, 2)
+			4:
+				draw_colored_polygon(PackedVector2Array([Vector2(-28, 12), Vector2(0, -16), Vector2(28, 12)]), Color("76563c"))
+				draw_polyline(PackedVector2Array([Vector2(-28, 12), Vector2(0, -16), Vector2(28, 12)]), Color("c49b67"), 4.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _update_hud() -> void:
 	if is_instance_valid(status_label):
 		status_label.text = "SALUD %d   |   MADERA %d   |   PIEDRA %d   |   SUMINISTROS %d" % [health, wood, stone, supplies]
 	if is_instance_valid(mission_label):
-		mission_label.text = "REFUGIO: %s   •   cajas %d/3" % [["solar vacío", "cimientos", "paredes", "terminado"][shelter_stage], mini(crates_found, 3)]
+		mission_label.text = "REFUGIO: %s   •   cajas %d/3   •   piezas %d" % [["solar vacío", "cimientos", "paredes", "terminado"][shelter_stage], mini(crates_found, 3), placed_parts.size()]
 	if is_instance_valid(message_label):
 		message_label.text = message
