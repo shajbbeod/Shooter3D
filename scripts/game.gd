@@ -57,6 +57,8 @@ var craft_axe_button: Button
 var craft_pickaxe_button: Button
 var craft_medkit_button: Button
 var use_medkit_button: Button
+var inventory_slots: Dictionary = {}
+var craft_cost_labels: Dictionary = {}
 var hud_layer: CanvasLayer
 
 func _ready() -> void:
@@ -544,63 +546,128 @@ func _update_hud() -> void:
 		message_label.text = message
 
 
+func _make_section_title(caption: String) -> Label:
+	var label := Label.new()
+	label.text = caption
+	label.add_theme_font_size_override("font_size", 17)
+	label.add_theme_color_override("font_color", Color("c9b78d"))
+	return label
+
+func _make_inventory_slot(key: String, caption: String) -> PanelContainer:
+	var slot := PanelContainer.new()
+	slot.custom_minimum_size = Vector2(155, 86)
+	_apply_panel_style(slot, Color(0.13, 0.17, 0.14, 0.98), Color("6f8067"))
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 3)
+	slot.add_child(stack)
+	var name_label := Label.new()
+	name_label.text = caption
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.add_theme_font_size_override("font_size", 15)
+	name_label.add_theme_color_override("font_color", Color("e2d8bf"))
+	stack.add_child(name_label)
+	var count_label := Label.new()
+	count_label.text = "0"
+	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count_label.add_theme_font_size_override("font_size", 25)
+	count_label.add_theme_color_override("font_color", Color("fff0c9"))
+	stack.add_child(count_label)
+	inventory_slots[key] = count_label
+	return slot
+
 func _build_inventory_panel() -> void:
 	inventory_panel = PanelContainer.new()
-	inventory_panel.custom_minimum_size = Vector2(440, 350)
+	inventory_panel.custom_minimum_size = Vector2(550, 430)
 	inventory_panel.visible = false
-	_apply_panel_style(inventory_panel, Color(0.055, 0.085, 0.075, 0.97), Color("b2a17b"))
+	_apply_panel_style(inventory_panel, Color(0.055, 0.085, 0.075, 0.98), Color("b2a17b"))
 	hud_layer.add_child(inventory_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 9)
 	inventory_panel.add_child(box)
 	var title := Label.new()
-	title.text = "MOCHILA Y RECURSOS"
+	title.text = "MOCHILA"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_font_size_override("font_size", 25)
 	title.add_theme_color_override("font_color", Color("f2e8ce"))
 	box.add_child(title)
-	inventory_label = Label.new()
-	inventory_label.add_theme_font_size_override("font_size", 19)
-	inventory_label.add_theme_color_override("font_color", Color("e2d8bf"))
-	box.add_child(inventory_label)
+	box.add_child(_make_section_title("RECURSOS"))
+	var resources := GridContainer.new()
+	resources.columns = 3
+	resources.add_theme_constant_override("h_separation", 8)
+	resources.add_theme_constant_override("v_separation", 8)
+	box.add_child(resources)
+	resources.add_child(_make_inventory_slot("madera", "MADERA"))
+	resources.add_child(_make_inventory_slot("piedra", "PIEDRA"))
+	resources.add_child(_make_inventory_slot("suministros", "SUMINISTROS"))
+	box.add_child(_make_section_title("HERRAMIENTAS Y SALUD"))
+	var items := GridContainer.new()
+	items.columns = 3
+	items.add_theme_constant_override("h_separation", 8)
+	box.add_child(items)
+	items.add_child(_make_inventory_slot("hacha", "HACHAS"))
+	items.add_child(_make_inventory_slot("pico", "PICOS"))
+	items.add_child(_make_inventory_slot("botiquin", "BOTIQUINES"))
 	use_medkit_button = _make_button("USAR BOTIQUÍN", Color("687b55"))
+	use_medkit_button.custom_minimum_size = Vector2(0, 52)
 	use_medkit_button.pressed.connect(_use_medkit)
 	box.add_child(use_medkit_button)
 	var close_button := _make_button("CERRAR", Color("596b75"))
+	close_button.custom_minimum_size = Vector2(0, 48)
 	close_button.pressed.connect(func(): inventory_panel.visible = false)
 	box.add_child(close_button)
 	_refresh_inventory_panel()
 
+func _make_recipe_row(item: String, caption: String, cost: String, fill: Color) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var recipe_name := Label.new()
+	recipe_name.text = caption
+	recipe_name.add_theme_font_size_override("font_size", 18)
+	recipe_name.add_theme_color_override("font_color", Color("f2e8ce"))
+	details.add_child(recipe_name)
+	var cost_label := Label.new()
+	cost_label.text = cost
+	cost_label.add_theme_font_size_override("font_size", 14)
+	cost_label.add_theme_color_override("font_color", Color("c9b78d"))
+	details.add_child(cost_label)
+	craft_cost_labels[item] = cost_label
+	row.add_child(details)
+	var button := _make_button("FABRICAR", fill)
+	button.custom_minimum_size = Vector2(175, 62)
+	button.pressed.connect(func(): _craft_item(item))
+	row.add_child(button)
+	return row
+
 func _build_crafting_panel() -> void:
 	crafting_panel = PanelContainer.new()
-	crafting_panel.custom_minimum_size = Vector2(460, 410)
+	crafting_panel.custom_minimum_size = Vector2(590, 420)
 	crafting_panel.visible = false
 	_apply_panel_style(crafting_panel, Color(0.055, 0.085, 0.075, 0.98), Color("b2a17b"))
 	hud_layer.add_child(crafting_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 12)
 	crafting_panel.add_child(box)
 	var title := Label.new()
 	title.text = "MESA DE FABRICACIÓN"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_font_size_override("font_size", 25)
 	title.add_theme_color_override("font_color", Color("f2e8ce"))
 	box.add_child(title)
 	crafting_status = Label.new()
-	crafting_status.text = "Usa los materiales que has recogido."
 	crafting_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	crafting_status.add_theme_color_override("font_color", Color("d8c9a5"))
 	box.add_child(crafting_status)
-	craft_axe_button = _make_button("HACHA  |  5 madera + 2 piedra", Color("806746"))
-	craft_axe_button.pressed.connect(func(): _craft_item("hacha"))
-	box.add_child(craft_axe_button)
-	craft_pickaxe_button = _make_button("PICO  |  4 madera + 3 piedra", Color("806746"))
-	craft_pickaxe_button.pressed.connect(func(): _craft_item("pico"))
-	box.add_child(craft_pickaxe_button)
-	craft_medkit_button = _make_button("BOTIQUÍN  |  1 madera + 2 suministros", Color("687b55"))
-	craft_medkit_button.pressed.connect(func(): _craft_item("botiquin"))
-	box.add_child(craft_medkit_button)
+	box.add_child(_make_recipe_row("hacha", "HACHA", "5 madera + 2 piedra", Color("806746")))
+	box.add_child(_make_recipe_row("pico", "PICO", "4 madera + 3 piedra", Color("806746")))
+	box.add_child(_make_recipe_row("botiquin", "BOTIQUÍN", "1 madera + 2 suministros", Color("687b55")))
+	craft_axe_button = _make_button("FABRICAR", Color("806746"))
+	craft_pickaxe_button = _make_button("FABRICAR", Color("806746"))
+	craft_medkit_button = _make_button("FABRICAR", Color("687b55"))
+	# Los botones reales se conectan en cada fila para conservar la interacción.
 	var close_button := _make_button("CERRAR", Color("596b75"))
+	close_button.custom_minimum_size = Vector2(0, 48)
 	close_button.pressed.connect(func(): crafting_panel.visible = false)
 	box.add_child(close_button)
 	_refresh_inventory_panel()
@@ -618,12 +685,17 @@ func _toggle_crafting() -> void:
 	_refresh_inventory_panel()
 
 func _refresh_inventory_panel() -> void:
-	if is_instance_valid(inventory_label):
-		inventory_label.text = "Madera: %d\nPiedra: %d\nSuministros: %d\n\nHachas: %d\nPicos: %d\nBotiquines: %d" % [wood, stone, supplies, crafted_items["hacha"], crafted_items["pico"], crafted_items["botiquin"]]
+	if inventory_slots.size() > 0:
+		inventory_slots["madera"].text = str(wood)
+		inventory_slots["piedra"].text = str(stone)
+		inventory_slots["suministros"].text = str(supplies)
+		inventory_slots["hacha"].text = str(crafted_items["hacha"])
+		inventory_slots["pico"].text = str(crafted_items["pico"])
+		inventory_slots["botiquin"].text = str(crafted_items["botiquin"])
 	if is_instance_valid(use_medkit_button):
 		use_medkit_button.disabled = crafted_items["botiquin"] <= 0 or health >= 100
 	if is_instance_valid(crafting_status):
-		crafting_status.text = "Materiales disponibles: %d madera  •  %d piedra  •  %d suministros" % [wood, stone, supplies]
+		crafting_status.text = "Materiales: %d madera  •  %d piedra  •  %d suministros" % [wood, stone, supplies]
 
 func _craft_item(item: String) -> void:
 	var cost_wood := 0
