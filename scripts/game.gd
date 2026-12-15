@@ -637,6 +637,10 @@ func _make_recipe_row(item: String, caption: String, cost: String, fill: Color) 
 	var button := _make_button("FABRICAR", fill)
 	button.custom_minimum_size = Vector2(175, 62)
 	button.pressed.connect(func(): _craft_item(item))
+	match item:
+		"hacha": craft_axe_button = button
+		"pico": craft_pickaxe_button = button
+		"botiquin": craft_medkit_button = button
 	row.add_child(button)
 	return row
 
@@ -662,10 +666,6 @@ func _build_crafting_panel() -> void:
 	box.add_child(_make_recipe_row("hacha", "HACHA", "5 madera + 2 piedra", Color("806746")))
 	box.add_child(_make_recipe_row("pico", "PICO", "4 madera + 3 piedra", Color("806746")))
 	box.add_child(_make_recipe_row("botiquin", "BOTIQUÍN", "1 madera + 2 suministros", Color("687b55")))
-	craft_axe_button = _make_button("FABRICAR", Color("806746"))
-	craft_pickaxe_button = _make_button("FABRICAR", Color("806746"))
-	craft_medkit_button = _make_button("FABRICAR", Color("687b55"))
-	# Los botones reales se conectan en cada fila para conservar la interacción.
 	var close_button := _make_button("CERRAR", Color("596b75"))
 	close_button.custom_minimum_size = Vector2(0, 48)
 	close_button.pressed.connect(func(): crafting_panel.visible = false)
@@ -696,6 +696,10 @@ func _refresh_inventory_panel() -> void:
 		use_medkit_button.disabled = crafted_items["botiquin"] <= 0 or health >= 100
 	if is_instance_valid(crafting_status):
 		crafting_status.text = "Materiales: %d madera  •  %d piedra  •  %d suministros" % [wood, stone, supplies]
+	if is_instance_valid(craft_axe_button):
+		craft_axe_button.disabled = wood < 5 or stone < 2
+		craft_pickaxe_button.disabled = wood < 4 or stone < 3
+		craft_medkit_button.disabled = wood < 1 or supplies < 2
 
 func _craft_item(item: String) -> void:
 	var cost_wood := 0
