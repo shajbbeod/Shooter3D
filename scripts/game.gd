@@ -65,7 +65,7 @@ func _ready() -> void:
 	_build_world()
 	var camera := Camera2D.new()
 	camera.position = player_pos
-	camera.zoom = Vector2(1.0, 1.0)
+	camera.zoom = Vector2(1.12, 1.12)
 	camera.limit_left = 0
 	camera.limit_top = 0
 	camera.limit_right = int(WORLD_SIZE.x)
@@ -270,27 +270,25 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	# Terreno base con variación de tonos para evitar una pantalla plana.
-	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("526b45"))
-	for i in range(95):
+	# Suelo ilustrado: capas de hierba, tierra, senderos y claros.
+	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#536b43"))
+	for i in range(180):
 		var x := float((i * 193 + 71) % int(WORLD_SIZE.x))
 		var y := float((i * 127 + 43) % int(WORLD_SIZE.y))
-		var shade := Color("60784d") if i % 2 == 0 else Color("496341")
-		draw_circle(Vector2(x, y), float(18 + (i % 5) * 7), Color(shade, 0.28))
-	# Claros de hierba y pequeños grupos de plantas.
-	for i in range(52):
+		var shade := Color("#62794b") if i % 3 == 0 else Color("#49613d")
+		draw_circle(Vector2(x, y), float(14 + (i % 6) * 8), Color(shade, 0.22))
+	for i in range(240):
 		var p := Vector2(float((i * 149 + 230) % 2100 + 40), float((i * 211 + 90) % 1300 + 40))
 		_draw_grass(p, i)
-	# Sendero principal con bordes de tierra y pisadas suaves.
-	var trail := PackedVector2Array([Vector2(-30, 1110), Vector2(300, 1030), Vector2(590, 1050), Vector2(850, 900), Vector2(1130, 850), Vector2(1450, 900), Vector2(1740, 760), Vector2(2240, 650)])
-	draw_polyline(trail, Color("5a5039"), 82.0, true)
-	draw_polyline(trail, Color("9a855c"), 66.0, true)
-	draw_polyline(trail, Color("b4a078"), 3.0, true)
-	# Pequeños claros alrededor de recursos y refugio.
-	for i in range(6):
-		var p := Vector2(210 + i * 345, 250 + (i % 3) * 330)
-		draw_circle(p, 105, Color(0.77, 0.72, 0.48, 0.08))
-	# El refugio se dibuja debajo de los elementos que están delante.
+	# Senderos de tierra con bordes irregulares.
+	var trail := PackedVector2Array([Vector2(-40, 1110), Vector2(170, 1050), Vector2(390, 1080), Vector2(590, 1010), Vector2(770, 900), Vector2(1010, 870), Vector2(1240, 920), Vector2(1460, 850), Vector2(1690, 760), Vector2(1950, 720), Vector2(2240, 650)])
+	draw_polyline(trail, Color("#403d2c"), 112.0, true)
+	draw_polyline(trail, Color("#8b7650"), 94.0, true)
+	draw_polyline(trail, Color("#a99164"), 3.0, true)
+	for i in range(24):
+		var p := Vector2(float((i * 173 + 90) % 2100 + 40), float((i * 239 + 130) % 1300 + 40))
+		draw_circle(p, float(22 + i % 4 * 8), Color("#78804b", 0.12))
+	# Vegetación y elementos del mundo.
 	_draw_shelter()
 	for tree in trees:
 		_draw_tree(tree)
@@ -298,15 +296,14 @@ func _draw() -> void:
 		_draw_rock(rock)
 	for crate in crates:
 		_draw_crate(crate)
-	# Arbustos decorativos que dan profundidad al bosque.
-	for i in range(26):
+	for i in range(64):
 		var p := Vector2(float((i * 271 + 180) % 2100 + 45), float((i * 163 + 310) % 1300 + 45))
 		if p.distance_to(player_pos) > 90.0:
 			_draw_bush(p, i)
 	if enemy_hp > 0:
 		_draw_enemy()
 	_draw_survivor()
-	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("24352a"), false, 14.0)
+	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#28392b"), false, 14.0)
 
 func _draw_oval(center: Vector2, radius: Vector2, color: Color) -> void:
 	draw_set_transform(center, 0.0, radius)
@@ -315,31 +312,36 @@ func _draw_oval(center: Vector2, radius: Vector2, color: Color) -> void:
 
 func _draw_grass(p: Vector2, seed: int) -> void:
 	var sway := sin(elapsed * 1.4 + float(seed)) * 2.0
-	draw_line(p, p + Vector2(-5 + sway, -12), Color("a0a56c"), 2.0)
-	draw_line(p + Vector2(1, 2), p + Vector2(5 + sway, -10), Color("87995b"), 2.0)
-	draw_line(p + Vector2(3, 2), p + Vector2(10 + sway, -5), Color("b3a96d"), 2.0)
-	if seed % 7 == 0:
-		draw_circle(p + Vector2(10, -13), 3.0, Color("d8c18a"))
+	var base := Color("#a5ad70") if seed % 3 == 0 else Color("#899b5d")
+	draw_line(p, p + Vector2(-6 + sway, -16), base, 2.5)
+	draw_line(p + Vector2(1, 2), p + Vector2(7 + sway, -13), Color("#6f8b50"), 2.5)
+	draw_line(p + Vector2(3, 3), p + Vector2(13 + sway, -7), Color("#c0ad70"), 2.0)
+	if seed % 9 == 0:
+		draw_circle(p + Vector2(12, -16), 3.5, Color("#e4ce91"))
 
 func _draw_tree(p: Vector2) -> void:
-	# Tronco y copa en varias capas para dar volumen desde vista cenital.
-	_draw_oval(p + Vector2(5, 20), Vector2(27, 15), Color(0, 0, 0, 0.22))
-	draw_rect(Rect2(p + Vector2(-8, 2), Vector2(16, 34)), Color("65452e"))
-	draw_rect(Rect2(p + Vector2(-3, 5), Vector2(6, 27)), Color("987047"))
-	draw_circle(p, 34, Color("203d2b"))
-	draw_circle(p + Vector2(-13, -9), 23, Color("315b38"))
-	draw_circle(p + Vector2(12, -7), 24, Color("3d6b40"))
-	draw_circle(p + Vector2(1, 12), 22, Color("294d32"))
-	draw_circle(p + Vector2(-11, -15), 8, Color("64834a"))
-	draw_circle(p + Vector2(13, -13), 7, Color("72904f"))
-	draw_arc(p, 33, PI, TAU, 24, Color("78915a", 0.75), 2.0)
+	# Árbol de copa irregular con varias capas, borde de luz y tronco visible.
+	_draw_oval(p + Vector2(5, 27), Vector2(39, 20), Color(0, 0, 0, 0.27))
+	draw_rect(Rect2(p + Vector2(-10, 1), Vector2(20, 42)), Color("#5b402b"))
+	draw_rect(Rect2(p + Vector2(-4, 5), Vector2(8, 34)), Color("#98704a"))
+	var canopy := PackedVector2Array([p + Vector2(-34, 3), p + Vector2(-38, -18), p + Vector2(-24, -38), p + Vector2(-5, -43), p + Vector2(15, -38), p + Vector2(35, -20), p + Vector2(38, 2), p + Vector2(23, 23), p + Vector2(0, 31), p + Vector2(-24, 22)])
+	draw_colored_polygon(canopy, Color("#24452e"))
+	draw_circle(p + Vector2(-16, -18), 24, Color("#315b38"))
+	draw_circle(p + Vector2(12, -23), 26, Color("#3e6c40"))
+	draw_circle(p + Vector2(0, 1), 27, Color("#2b5033"))
+	draw_circle(p + Vector2(-13, -29), 9, Color("#789653"))
+	draw_circle(p + Vector2(15, -32), 8, Color("#718d4e"))
+	draw_circle(p + Vector2(1, -8), 7, Color("#587b43"))
+	draw_polyline(PackedVector2Array([canopy[1], canopy[2], canopy[3], canopy[4], canopy[5]]), Color("#82975a", 0.8), 3.0)
+	draw_arc(p + Vector2(-2, -4), 33, PI, TAU, 22, Color("#182f24", 0.55), 3.0)
 
 func _draw_rock(p: Vector2) -> void:
-	_draw_oval(p + Vector2(4, 8), Vector2(20, 11), Color(0, 0, 0, 0.20))
-	var shape := PackedVector2Array([p + Vector2(-18, 3), p + Vector2(-12, -12), p + Vector2(2, -19), p + Vector2(17, -8), p + Vector2(19, 7), p + Vector2(4, 15), p + Vector2(-12, 12)])
-	draw_colored_polygon(shape, Color("73796a"))
-	draw_polyline(PackedVector2Array([shape[0], shape[1], shape[2], shape[3]]), Color("a6a894"), 3.0)
-	draw_line(p + Vector2(-5, -5), p + Vector2(6, -10), Color("c0bda2"), 2.0)
+	_draw_oval(p + Vector2(5, 12), Vector2(26, 14), Color(0, 0, 0, 0.23))
+	var shape := PackedVector2Array([p + Vector2(-23, 5), p + Vector2(-18, -12), p + Vector2(-4, -23), p + Vector2(13, -18), p + Vector2(24, -3), p + Vector2(19, 14), p + Vector2(1, 21), p + Vector2(-16, 15)])
+	draw_colored_polygon(shape, Color("#687568"))
+	draw_colored_polygon(PackedVector2Array([shape[1], shape[2], shape[3], shape[4], p + Vector2(3, -4), p + Vector2(-10, 2)]), Color("#899486"))
+	draw_polyline(PackedVector2Array([shape[0], shape[1], shape[2], shape[3]]), Color("#b5b79d"), 3.0)
+	draw_line(p + Vector2(-8, -7), p + Vector2(5, -14), Color("#d0c8a8"), 2.0)
 
 func _draw_crate(p: Vector2) -> void:
 	draw_rect(Rect2(p + Vector2(-23, -15), Vector2(46, 36)), Color("5a3c28"))
@@ -369,31 +371,35 @@ func _draw_enemy() -> void:
 	draw_rect(Rect2(enemy_pos + Vector2(-25, -42), Vector2(50.0 * float(enemy_hp) / 4.0, 6)), Color("d67b64"))
 
 func _draw_survivor() -> void:
-	# Personaje humano reconocible: botas, piernas, chaqueta, brazos, cabeza y mochila.
+	# Sprite humano de mayor tamaño: silueta, ropa, mochila y animación al andar.
 	var walking := move_vector.length() > 0.1
-	var bob := sin(elapsed * 12.0) * 2.5 if walking else 0.0
-	var step := sin(elapsed * 12.0) * 4.0 if walking else 0.0
-	_draw_oval(player_pos + Vector2(0, 19), Vector2(24, 13), Color(0, 0, 0, 0.30))
-	# Mochila visible detrás del cuerpo.
-	draw_rect(Rect2(player_pos + Vector2(10, -10 + bob), Vector2(13, 22)), Color("76533a"))
-	draw_rect(Rect2(player_pos + Vector2(12, -7 + bob), Vector2(9, 15)), Color("b58a52"))
+	var bob := sin(elapsed * 12.0) * 3.5 if walking else 0.0
+	var step := sin(elapsed * 12.0) * 6.0 if walking else 0.0
+	_draw_oval(player_pos + Vector2(1, 25), Vector2(31, 17), Color(0, 0, 0, 0.34))
+	# Mochila y correas.
+	draw_rect(Rect2(player_pos + Vector2(13, -14 + bob), Vector2(17, 29)), Color("#59402e"))
+	draw_rect(Rect2(player_pos + Vector2(15, -11 + bob), Vector2(13, 22)), Color("#987044"))
+	draw_rect(Rect2(player_pos + Vector2(16, -7 + bob), Vector2(11, 8)), Color("#b18a52"))
 	# Piernas y botas.
-	draw_line(player_pos + Vector2(-7, 9 + bob), player_pos + Vector2(-9 - step, 20 + bob), Color("343b32"), 7.0)
-	draw_line(player_pos + Vector2(6, 9 + bob), player_pos + Vector2(8 + step, 20 + bob), Color("343b32"), 7.0)
-	_draw_oval(player_pos + Vector2(-10 - step, 21 + bob), Vector2(7, 4), Color("272d29"))
-	_draw_oval(player_pos + Vector2(9 + step, 21 + bob), Vector2(7, 4), Color("272d29"))
-	# Brazos y chaqueta.
-	draw_line(player_pos + Vector2(-10, -5 + bob), player_pos + Vector2(-16, 8 + bob), Color("c08a55"), 7.0)
-	draw_line(player_pos + Vector2(9, -5 + bob), player_pos + Vector2(15, 7 + bob), Color("c08a55"), 7.0)
-	draw_rect(Rect2(player_pos + Vector2(-11, -12 + bob), Vector2(22, 25)), Color("3f6570"))
-	draw_line(player_pos + Vector2(0, -9 + bob), player_pos + Vector2(0, 9 + bob), Color("d0b17c"), 2.0)
-	# Cuello, cabeza, cabello y rasgos.
-	draw_rect(Rect2(player_pos + Vector2(-4, -17 + bob), Vector2(8, 8)), Color("b77f59"))
-	draw_circle(player_pos + Vector2(0, -24 + bob), 11, Color("c58e68"))
-	draw_arc(player_pos + Vector2(0, -25 + bob), 11, PI, TAU, 18, Color("352c27"), 6.0)
-	draw_circle(player_pos + Vector2(-4, -25 + bob), 1.5, Color("292722"))
-	draw_circle(player_pos + Vector2(4, -25 + bob), 1.5, Color("292722"))
-	draw_line(player_pos + Vector2(-5, -32 + bob), player_pos + Vector2(5, -32 + bob), Color("292722"), 3.0)
+	draw_line(player_pos + Vector2(-8, 12 + bob), player_pos + Vector2(-11 - step, 25 + bob), Color("#354039"), 9.0)
+	draw_line(player_pos + Vector2(7, 12 + bob), player_pos + Vector2(10 + step, 25 + bob), Color("#354039"), 9.0)
+	_draw_oval(player_pos + Vector2(-12 - step, 26 + bob), Vector2(9, 5), Color("#252d28"))
+	_draw_oval(player_pos + Vector2(11 + step, 26 + bob), Vector2(9, 5), Color("#252d28"))
+	# Brazos y chaqueta con sombreado.
+	draw_line(player_pos + Vector2(-13, -6 + bob), player_pos + Vector2(-20, 10 + bob), Color("#b98159"), 9.0)
+	draw_line(player_pos + Vector2(12, -6 + bob), player_pos + Vector2(19, 10 + bob), Color("#b98159"), 9.0)
+	draw_rect(Rect2(player_pos + Vector2(-14, -16 + bob), Vector2(28, 31)), Color("#294f5b"))
+	draw_rect(Rect2(player_pos + Vector2(-10, -14 + bob), Vector2(20, 25)), Color("#477b80"))
+	draw_line(player_pos + Vector2(0, -12 + bob), player_pos + Vector2(0, 12 + bob), Color("#d5bd91"), 2.5)
+	draw_rect(Rect2(player_pos + Vector2(-3, -3 + bob), Vector2(6, 7)), Color("#c19b68"))
+	# Cuello, cabeza, pelo y rostro.
+	draw_rect(Rect2(player_pos + Vector2(-5, -22 + bob), Vector2(10, 10)), Color("#b77f59"))
+	draw_circle(player_pos + Vector2(0, -31 + bob), 13, Color("#c58e68"))
+	draw_arc(player_pos + Vector2(0, -32 + bob), 13, PI, TAU, 20, Color("#302821"), 7.0)
+	draw_circle(player_pos + Vector2(-5, -32 + bob), 2.0, Color("#292722"))
+	draw_circle(player_pos + Vector2(5, -32 + bob), 2.0, Color("#292722"))
+	draw_line(player_pos + Vector2(-5, -39 + bob), player_pos + Vector2(5, -39 + bob), Color("#292722"), 3.0)
+
 func _on_joystick_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed and event.position.x < joystick_area.size.x:
