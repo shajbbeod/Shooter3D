@@ -258,7 +258,7 @@ private fun SettingsPage(selected: Int, onSelect: (Int) -> Unit) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text("El cambio se aplica al instante. La selección se conserva mientras la app permanece abierta.", color = Color(0xFF7897B5), fontSize = 11.sp)
+        Text("El cambio se aplica al instante y se conserva al volver a abrir la app.", color = Color(0xFF7897B5), fontSize = 11.sp)
     }
 }
 
