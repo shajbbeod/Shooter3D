@@ -4,17 +4,22 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
+import android.os.Handler
+import android.os.Looper
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.PrintWriter
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.SecureRandom
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /**
- * Descubrimiento y emparejamiento inicial para teléfonos conectados a la misma Wi-Fi.
- * No transmite imágenes: únicamente descubre el servicio y valida el PIN de la sesión.
+ * Descubrimiento y emparejamiento inicial en la misma Wi-Fi.
+ * Solo valida el PIN y el consentimiento; no transmite imágenes ni vídeo.
  */
 class LocalPairingManager(context: Context) {
     data class Peer(val name: String, val host: String, val port: Int)
@@ -28,26 +33,37 @@ class LocalPairingManager(context: Context) {
 
     private val appContext = context.applicationContext
     private val nsd = appContext.getSystemService(Context.NSD_SERVICE) as NsdManager
-    private val wifiManager = appContext.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-    private var multicastLock: WifiManager.MulticastLock? = null
+    private val wifiManager = appContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val executor = Executors.newCachedThreadPool()
-    private var server: ServerSocket? = null
+    private val scheduler = Executors.newSingleThreadScheduledExecutor()
+
+    @Volatile private var hosting = false
+    @Volatile private var currentPin: String? = null
+    @Volatile private var server: ServerSocket? = null
+    @Volatile private var pendingSocket: Socket? = null
+    @Volatile private var pendingPinValid = false
+    private var pendingTimeout: ScheduledFuture<*>? = null
     private var registration: NsdManager.RegistrationListener? = null
     private var discovery: NsdManager.DiscoveryListener? = null
-    @Volatile private var active = true
-    @Volatile private var currentPin: String? = null
-    @Volatile private var pendingSocket: Socket? = null
-    @Volatile private var pendingPinValid: Boolean = false
+    private var multicastLock: WifiManager.MulticastLock? = null
+
+    private fun post(block: () -> Unit) = mainHandler.post(block)
 
     fun startHosting(deviceName: String, listener: Listener): String {
         stopDiscovery()
         stopHosting()
-        active = true
+        hosting = true
         val pin = (100000 + SecureRandom().nextInt(900000)).toString()
         currentPin = pin
+
         executor.execute {
             try {
                 val socketServer = ServerSocket(0)
+                if (!hosting) {
+                    socketServer.close()
+                    return@execute
+                }
                 server = socketServer
                 val service = NsdServiceInfo().apply {
                     serviceName = deviceName.take(40).ifBlank { "NEXORA" }
@@ -57,7 +73,7 @@ class LocalPairingManager(context: Context) {
                 }
                 val regListener = object : NsdManager.RegistrationListener {
                     override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) {
-                        listener.onError("No se pudo anunciar NEXORA en la red Wi-Fi ($errorCode).")
+                        post { listener.onError("No se pudo anunciar NEXORA en la red Wi-Fi ($errorCode).") }
                     }
                     override fun onUnregistrationFailed(info: NsdServiceInfo, errorCode: Int) {}
                     override fun onServiceRegistered(info: NsdServiceInfo) {}
@@ -65,21 +81,35 @@ class LocalPairingManager(context: Context) {
                 }
                 registration = regListener
                 nsd.registerService(service, NsdManager.PROTOCOL_DNS_SD, regListener)
-                while (active && !socketServer.isClosed) {
+
+                while (hosting && !socketServer.isClosed) {
                     val client = socketServer.accept()
                     executor.execute {
                         try {
-                            val reader = BufferedReader(InputStreamReader(client.getInputStream()))
-                            val request = reader.readLine() ?: ""
+                            client.soTimeout = REQUEST_TIMEOUT_MS.toInt()
+                            val request = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.UTF_8)).readLine().orEmpty()
                             val parts = request.split("|")
-                            if (parts.size == 2 && parts[0] == "NEXORA_PAIR") {
+                            if (parts.size == 2 && parts[0] == "NEXORA_PAIR" && parts[1].length == 6 && parts[1].all(Char::isDigit)) {
                                 synchronized(this) {
-                                    val previous = pendingSocket
+                                    pendingTimeout?.cancel(false)
+                                    try { pendingSocket?.close() } catch (_: Exception) {}
                                     pendingSocket = client
-                                    try { if (previous !== client) previous?.close() } catch (_: Exception) {}
                                     pendingPinValid = parts[1] == currentPin
+                                    pendingTimeout = scheduler.schedule({
+                                        val expired = synchronized(this) {
+                                            if (pendingSocket === client) {
+                                                pendingSocket = null
+                                                pendingPinValid = false
+                                                try { client.close() } catch (_: Exception) {}
+                                                true
+                                            } else false
+                                        }
+                                        if (expired) post { listener.onPairResult(false, "La solicitud expiró. Pide que vuelvan a intentar.") }
+                                    }, REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                                 }
-                                listener.onPairRequest(Peer("Teléfono cercano", client.inetAddress.hostAddress ?: "", client.port))
+                                post {
+                                    listener.onPairRequest(Peer("Teléfono cercano", client.inetAddress.hostAddress ?: "", client.port))
+                                }
                             } else {
                                 client.close()
                             }
@@ -89,42 +119,60 @@ class LocalPairingManager(context: Context) {
                     }
                 }
             } catch (e: Exception) {
-                if (active) listener.onError("No se pudo iniciar la conexión local: ${e.message ?: "error de red"}.")
+                if (hosting) post { listener.onError("No se pudo iniciar la conexión local: ${e.message ?: "error de red"}.") }
             }
         }
         return pin
     }
 
     fun approvePendingPair(approved: Boolean, listener: Listener) {
-        val socket = pendingSocket
+        val socket: Socket?
+        val validPin: Boolean
+        synchronized(this) {
+            socket = pendingSocket
+            validPin = pendingPinValid
+            pendingSocket = null
+            pendingPinValid = false
+            pendingTimeout?.cancel(false)
+            pendingTimeout = null
+        }
         if (socket == null) {
-            listener.onPairResult(false, "La solicitud ya no está disponible.")
+            post { listener.onPairResult(false, "La solicitud ya no está disponible.") }
             return
         }
         executor.execute {
             try {
-                val valid = approved && pendingPinValid
-                PrintWriter(socket.getOutputStream(), true).println(if (valid) "NEXORA_OK" else "NEXORA_DENIED")
+                val accepted = approved && validPin
+                PrintWriter(socket.getOutputStream(), true, Charsets.UTF_8).println(if (accepted) "NEXORA_OK" else "NEXORA_DENIED")
                 socket.close()
-                pendingSocket = null
-                pendingPinValid = false
-                listener.onPairResult(valid, if (valid) "Dispositivo emparejado en la red local." else "Solicitud rechazada o PIN incorrecto.")
-            } catch (e: Exception) {
-                listener.onPairResult(false, "No se pudo completar el emparejamiento.")
+                post {
+                    listener.onPairResult(
+                        accepted,
+                        if (accepted) "Dispositivo emparejado en la red local."
+                        else if (approved) "PIN incorrecto. Comprueba el código e inténtalo de nuevo."
+                        else "Solicitud rechazada."
+                    )
+                }
+            } catch (_: Exception) {
+                try { socket.close() } catch (_: Exception) {}
+                post { listener.onPairResult(false, "No se pudo completar el emparejamiento.") }
             }
         }
     }
 
     fun discover(listener: Listener) {
         stopDiscovery()
-        active = true
         try {
-            multicastLock = wifiManager.createMulticastLock("NEXORA-mdns").apply { setReferenceCounted(false); acquire() }
+            multicastLock = wifiManager.createMulticastLock("NEXORA-mdns").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
         } catch (_: Exception) {}
+
         val found = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(type: String) {}
             override fun onStartDiscoveryFailed(type: String, errorCode: Int) {
-                listener.onError("No se pudo buscar dispositivos ($errorCode).")
+                post { listener.onError("No se pudo buscar dispositivos ($errorCode).") }
                 stopDiscovery()
             }
             override fun onStopDiscoveryFailed(type: String, errorCode: Int) { stopDiscovery() }
@@ -136,7 +184,7 @@ class LocalPairingManager(context: Context) {
                     override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {}
                     override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
                         val host = serviceInfo.host?.hostAddress ?: return
-                        listener.onPeerFound(Peer(serviceInfo.serviceName, host, serviceInfo.port))
+                        post { listener.onPeerFound(Peer(serviceInfo.serviceName, host, serviceInfo.port)) }
                     }
                 })
             }
@@ -144,23 +192,31 @@ class LocalPairingManager(context: Context) {
         discovery = found
         try {
             nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, found)
-        } catch (e: Exception) {
-            listener.onError("No se pudo iniciar la búsqueda local.")
+        } catch (_: Exception) {
+            post { listener.onError("No se pudo iniciar la búsqueda local.") }
+            stopDiscovery()
         }
     }
 
     fun requestPair(peer: Peer, pin: String, listener: Listener) {
         executor.execute {
             try {
-                Socket(peer.host, peer.port).use { socket ->
-                    socket.soTimeout = 10000
-                    PrintWriter(socket.getOutputStream(), true).println("NEXORA_PAIR|$pin")
-                    val response = BufferedReader(InputStreamReader(socket.getInputStream())).readLine()
+                Socket().use { socket ->
+                    socket.connect(InetSocketAddress(peer.host, peer.port), CONNECT_TIMEOUT_MS)
+                    socket.soTimeout = REQUEST_TIMEOUT_MS.toInt()
+                    PrintWriter(socket.getOutputStream(), true, Charsets.UTF_8).println("NEXORA_PAIR|$pin")
+                    val response = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8)).readLine()
                     val success = response == "NEXORA_OK"
-                    listener.onPairResult(success, if (success) "Emparejamiento confirmado." else "El otro teléfono rechazó la solicitud o el PIN no coincide.")
+                    post {
+                        listener.onPairResult(
+                            success,
+                            if (success) "Emparejamiento confirmado."
+                            else "El otro teléfono rechazó la solicitud o el PIN no coincide."
+                        )
+                    }
                 }
-            } catch (e: Exception) {
-                listener.onPairResult(false, "No se pudo conectar. Comprueba que ambos teléfonos estén en la misma Wi-Fi.")
+            } catch (_: Exception) {
+                post { listener.onPairResult(false, "No se pudo conectar. Comprueba que ambos teléfonos estén en la misma Wi-Fi y vuelve a intentarlo.") }
             }
         }
     }
@@ -175,10 +231,14 @@ class LocalPairingManager(context: Context) {
     }
 
     fun stopHosting() {
-        active = false
-        try { pendingSocket?.close() } catch (_: Exception) {}
-        pendingSocket = null
-        pendingPinValid = false
+        hosting = false
+        synchronized(this) {
+            pendingTimeout?.cancel(false)
+            pendingTimeout = null
+            try { pendingSocket?.close() } catch (_: Exception) {}
+            pendingSocket = null
+            pendingPinValid = false
+        }
         try { server?.close() } catch (_: Exception) {}
         server = null
         registration?.let {
@@ -192,9 +252,12 @@ class LocalPairingManager(context: Context) {
         stopDiscovery()
         stopHosting()
         executor.shutdownNow()
+        scheduler.shutdownNow()
     }
 
     companion object {
         private const val SERVICE_TYPE = "_nexora._tcp."
+        private const val CONNECT_TIMEOUT_MS = 8000
+        private const val REQUEST_TIMEOUT_MS = 15000L
     }
 }
