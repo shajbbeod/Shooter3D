@@ -303,6 +303,7 @@ private fun ShareSetupPage(accent: Color, pairing: LocalPairingManager, onStartC
 
 @Composable
 private fun ReceiveSetupPage(accent: Color, pairing: LocalPairingManager, onBack: () -> Unit) {
+    val context = LocalContext.current
     val peers = remember { mutableStateListOf<LocalPairingManager.Peer>() }
     var selected by remember { mutableStateOf<LocalPairingManager.Peer?>(null) }
     var pin by remember { mutableStateOf("") }
@@ -313,7 +314,10 @@ private fun ReceiveSetupPage(accent: Color, pairing: LocalPairingManager, onBack
                 if (peers.none { it.host == peer.host && it.port == peer.port }) peers.add(peer)
             }
             override fun onPairRequest(peer: LocalPairingManager.Peer) {}
-            override fun onPairResult(success: Boolean, message: String) { status = message }
+            override fun onPairResult(success: Boolean, message: String) {
+                status = message
+                if (success) context.startActivity(Intent(context, ScreenViewerActivity::class.java))
+            }
             override fun onError(message: String) { status = message }
         }
     }
