@@ -234,6 +234,138 @@ private fun ShareSetupPage(accent: Color, onStartCapture: () -> Unit, onBack: ()
     }
 }
 
+
+@Composable
+private fun ShareSetupPage(accent: Color, pairing: LocalPairingManager, onStartCapture: () -> Unit, onBack: () -> Unit) {
+    var pin by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf("Activa la disponibilidad para que otro teléfono pueda encontrarte.") }
+    var pendingPeer by remember { mutableStateOf<LocalPairingManager.Peer?>(null) }
+    val listener = remember(pairing) {
+        object : LocalPairingManager.Listener {
+            override fun onPeerFound(peer: LocalPairingManager.Peer) {}
+            override fun onPairRequest(peer: LocalPairingManager.Peer) { pendingPeer = peer }
+            override fun onPairResult(success: Boolean, message: String) { status = message }
+            override fun onError(message: String) { status = message }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Compartir mi pantalla", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(14.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0B2038)), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.ScreenShare, contentDescription = null, tint = accent, modifier = Modifier.size(40.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("Tu teléfono será visible en la misma Wi-Fi", color = accent, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                Text("Comparte el PIN únicamente con la persona que quieres conectar. Tendrás que aceptar cada solicitud.", color = Color(0xFFB7CDE2), textAlign = TextAlign.Center, lineHeight = 20.sp)
+                Spacer(Modifier.height(16.dp))
+                if (pin != null) {
+                    Text("PIN DE ESTA SESIÓN", color = Color(0xFF91AFCB), fontSize = 11.sp)
+                    Text(pin!!, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 7.sp)
+                }
+                Button(onClick = {
+                    pin = pairing.startHosting("NEXORA-" + android.os.Build.MODEL, listener)
+                    status = "NEXORA está anunciándose en la red Wi-Fi. Esperando solicitud."
+                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = accent)) {
+                    Text(if (pin == null) "Activar disponibilidad" else "Generar nuevo PIN", color = Color.White)
+                }
+                if (pin != null) {
+                    OutlinedButton(onClick = { pairing.stopHosting(); pin = null; status = "Disponibilidad detenida." }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Dejar de estar visible", color = accent)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(status, color = Color(0xFFB7CDE2), fontSize = 12.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(14.dp))
+        Text("La captura de Android se autoriza por separado. La transmisión de vídeo todavía no está integrada.", color = Color(0xFFFFD27A), fontSize = 12.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(10.dp))
+        Button(onClick = onStartCapture, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = accent)) {
+            Text("Autorizar captura de pantalla", color = Color.White)
+        }
+        TextButton(onClick = onBack) { Text("Volver", color = accent) }
+    }
+    pendingPeer?.let { peer ->
+        AlertDialog(
+            onDismissRequest = { pairing.approvePendingPair(false, listener); pendingPeer = null },
+            title = { Text("Solicitud de conexión") },
+            text = { Text("Un teléfono de la red (" + peer.host + ") quiere enlazarse. ¿Aceptas esta conexión?") },
+            confirmButton = {
+                TextButton(onClick = { pairing.approvePendingPair(true, listener); pendingPeer = null }) { Text("Aceptar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pairing.approvePendingPair(false, listener); pendingPeer = null }) { Text("Rechazar") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ReceiveSetupPage(accent: Color, pairing: LocalPairingManager, onBack: () -> Unit) {
+    var peers by remember { mutableStateOf(listOf<LocalPairingManager.Peer>()) }
+    var selected by remember { mutableStateOf<LocalPairingManager.Peer?>(null) }
+    var pin by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Busca teléfonos NEXORA conectados a tu misma Wi-Fi.") }
+    val listener = remember(pairing) {
+        object : LocalPairingManager.Listener {
+            override fun onPeerFound(peer: LocalPairingManager.Peer) {
+                if (peers.none { it.host == peer.host && it.port == peer.port }) peers = peers + peer
+            }
+            override fun onPairRequest(peer: LocalPairingManager.Peer) {}
+            override fun onPairResult(success: Boolean, message: String) { status = message }
+            override fun onError(message: String) { status = message }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 22.dp)) {
+        Text("Ver otra pantalla", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text("Ambos teléfonos deben estar conectados a la misma red Wi-Fi.", color = Color(0xFFB7CDE2), fontSize = 13.sp)
+        Spacer(Modifier.height(14.dp))
+        Button(onClick = { peers = emptyList(); status = "Buscando dispositivos…"; pairing.discover(listener) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = accent)) {
+            Text("Buscar teléfonos cercanos", color = Color.White)
+        }
+        Spacer(Modifier.height(10.dp))
+        if (peers.isEmpty()) {
+            Text("Aún no hay dispositivos encontrados.", color = Color(0xFF91AFCB), modifier = Modifier.padding(vertical = 14.dp))
+        } else {
+            LazyColumn(Modifier.heightIn(max = 170.dp)) {
+                items(peers.size) { index ->
+                    val peer = peers[index]
+                    Card(onClick = { selected = peer }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        colors = CardDefaults.cardColors(containerColor = if (selected == peer) Color(0xFF173B5C) else Color(0xFF0B2038))) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Devices, contentDescription = null, tint = accent)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(peer.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(peer.host, color = Color(0xFF91AFCB), fontSize = 11.sp)
+                            }
+                            if (selected == peer) Text("Elegido", color = accent, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(6) },
+            label = { Text("PIN de 6 dígitos") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        Button(onClick = {
+            val peer = selected
+            if (peer == null || pin.length != 6) status = "Selecciona un teléfono e introduce su PIN de seis dígitos."
+            else { status = "Enviando solicitud…"; pairing.requestPair(peer, pin, listener) }
+        }, enabled = selected != null && pin.length == 6, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = accent)) {
+            Text("Solicitar conexión", color = Color.White)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(status, color = Color(0xFFB7CDE2), fontSize = 12.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text("Esta fase confirma el emparejamiento local. Todavía no muestra el vídeo del otro teléfono.", color = Color(0xFFFFD27A), fontSize = 12.sp)
+        TextButton(onClick = { pairing.stopDiscovery(); onBack() }) { Text("Volver", color = accent) }
+    }
+}
+
 @Composable
 private fun SettingsPage(selected: Int, onSelect: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 28.dp)) {
