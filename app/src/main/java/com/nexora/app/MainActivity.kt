@@ -303,7 +303,7 @@ private fun ShareSetupPage(accent: Color, pairing: LocalPairingManager, onStartC
 
 @Composable
 private fun ReceiveSetupPage(accent: Color, pairing: LocalPairingManager, onBack: () -> Unit) {
-    var peers by remember { mutableStateOf(listOf<LocalPairingManager.Peer>()) }
+    val peers = remember { mutableStateListOf<LocalPairingManager.Peer>() }
     var selected by remember { mutableStateOf<LocalPairingManager.Peer?>(null) }
     var pin by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Busca teléfonos NEXORA conectados a tu misma Wi-Fi.") }
@@ -322,7 +322,7 @@ private fun ReceiveSetupPage(accent: Color, pairing: LocalPairingManager, onBack
         Spacer(Modifier.height(8.dp))
         Text("Ambos teléfonos deben estar conectados a la misma red Wi-Fi.", color = Color(0xFFB7CDE2), fontSize = 13.sp)
         Spacer(Modifier.height(14.dp))
-        Button(onClick = { peers = emptyList(); status = "Buscando dispositivos…"; pairing.discover(listener) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = accent)) {
+        Button(onClick = { peers.clear(); status = "Buscando dispositivos…"; pairing.discover(listener) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = accent)) {
             Text("Buscar teléfonos cercanos", color = Color.White)
         }
         Spacer(Modifier.height(10.dp))
