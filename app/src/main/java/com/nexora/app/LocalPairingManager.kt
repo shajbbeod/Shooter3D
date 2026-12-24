@@ -144,7 +144,7 @@ class LocalPairingManager(context: Context) {
             try {
                 val accepted = approved && validPin
                 PrintWriter(OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8), true).println(if (accepted) "NEXORA_OK" else "NEXORA_DENIED")
-                socket.close()
+                if (accepted) SessionSocket.attach(socket) else socket.close()
                 post {
                     listener.onPairResult(
                         accepted,
@@ -201,19 +201,29 @@ class LocalPairingManager(context: Context) {
     fun requestPair(peer: Peer, pin: String, listener: Listener) {
         executor.execute {
             try {
-                Socket().use { socket ->
+                val socket = Socket()
+                try {
                     socket.connect(InetSocketAddress(peer.host, peer.port), CONNECT_TIMEOUT_MS)
                     socket.soTimeout = REQUEST_TIMEOUT_MS.toInt()
                     PrintWriter(socket.getOutputStream(), true, Charsets.UTF_8).println("NEXORA_PAIR|$pin")
                     val response = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8)).readLine()
                     val success = response == "NEXORA_OK"
+                    if (success) {
+                        socket.soTimeout = 0
+                        SessionSocket.attach(socket)
+                    } else {
+                        socket.close()
+                    }
                     post {
                         listener.onPairResult(
                             success,
-                            if (success) "Emparejamiento confirmado."
+                            if (success) "Emparejamiento confirmado. Preparando vídeo…"
                             else "El otro teléfono rechazó la solicitud o el PIN no coincide."
                         )
                     }
+                } catch (e: Exception) {
+                    try { socket.close() } catch (_: Exception) {}
+                    throw e
                 }
             } catch (_: Exception) {
                 post { listener.onPairResult(false, "No se pudo conectar. Comprueba que ambos teléfonos estén en la misma Wi-Fi y vuelve a intentarlo.") }
