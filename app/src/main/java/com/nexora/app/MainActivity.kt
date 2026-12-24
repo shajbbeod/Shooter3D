@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ScreenShare
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -97,7 +98,9 @@ private fun NexoraApp(onStartCapture: () -> Unit) {
 private fun NexoraShell(accent: Color, accentIndex: Int, onAccentChange: (Int) -> Unit, onStartCapture: () -> Unit) {
     var page by remember { mutableStateOf(Page.HOME) }
     var menuOpen by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("Listo para conectar tus dispositivos") }
+    val context = LocalContext.current
+    val pairing = remember { LocalPairingManager(context) }
+    DisposableEffect(pairing) { onDispose { pairing.close() } }
 
     Surface(Modifier.fillMaxSize(), color = Midnight) {
         Box(Modifier.fillMaxSize().background(
@@ -118,8 +121,8 @@ private fun NexoraShell(accent: Color, accentIndex: Int, onAccentChange: (Int) -
                     Page.DEVICES -> InfoPage("Dispositivos", "Aquí aparecerán los teléfonos cercanos cuando se implemente el descubrimiento local.", Icons.Default.Devices)
                     Page.HISTORY -> InfoPage("Historial", "Todavía no hay sesiones guardadas. En esta sección se mostrarán fecha, dispositivo y duración; nunca grabaciones automáticas.", Icons.Default.History)
                     Page.SETTINGS -> SettingsPage(accentIndex, onAccentChange)
-                    Page.SHARE -> ShareSetupPage(accent, onStartCapture) { page = Page.HOME }
-                    Page.RECEIVE -> SetupPage("Ver otra pantalla", "Cuando el descubrimiento local esté disponible, aquí aparecerán los teléfonos cercanos. Tendrás que confirmar el PIN y aceptar la solicitud en ambos dispositivos.", "Preparación para recibir", accent) { page = Page.HOME }
+                    Page.SHARE -> ShareSetupPage(accent, pairing, onStartCapture) { page = Page.HOME }
+                    Page.RECEIVE -> ReceiveSetupPage(accent, pairing) { page = Page.HOME }
                 }
                 Spacer(Modifier.weight(1f))
                 Text("SESIÓN SIEMPRE VISIBLE Y AUTORIZADA", color = Color(0xFF6F91B2), fontSize = 9.sp, letterSpacing = 1.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
