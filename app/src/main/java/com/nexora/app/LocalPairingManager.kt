@@ -3,6 +3,7 @@ package com.nexora.app
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.PrintWriter
@@ -27,6 +28,8 @@ class LocalPairingManager(context: Context) {
 
     private val appContext = context.applicationContext
     private val nsd = appContext.getSystemService(Context.NSD_SERVICE) as NsdManager
+    private val wifiManager = appContext.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+    private var multicastLock: WifiManager.MulticastLock? = null
     private val executor = Executors.newCachedThreadPool()
     private var server: ServerSocket? = null
     private var registration: NsdManager.RegistrationListener? = null
@@ -115,6 +118,9 @@ class LocalPairingManager(context: Context) {
     fun discover(listener: Listener) {
         stopDiscovery()
         active = true
+        try {
+            multicastLock = wifiManager.createMulticastLock("NEXORA-mdns").apply { setReferenceCounted(false); acquire() }
+        } catch (_: Exception) {}
         val found = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(type: String) {}
             override fun onStartDiscoveryFailed(type: String, errorCode: Int) {
@@ -164,6 +170,8 @@ class LocalPairingManager(context: Context) {
             try { nsd.stopServiceDiscovery(it) } catch (_: Exception) {}
         }
         discovery = null
+        try { multicastLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
+        multicastLock = null
     }
 
     fun stopHosting() {
