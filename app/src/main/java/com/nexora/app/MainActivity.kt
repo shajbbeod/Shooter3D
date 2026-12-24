@@ -118,7 +118,7 @@ private fun NexoraShell(accent: Color, accentIndex: Int, onAccentChange: (Int) -
                 }
                 when (page) {
                     Page.HOME -> HomePage(accent, { page = Page.SHARE }, { page = Page.RECEIVE })
-                    Page.DEVICES -> InfoPage("Dispositivos", "Aquí aparecerán los teléfonos cercanos cuando se implemente el descubrimiento local.", Icons.Default.Devices)
+                    Page.DEVICES -> InfoPage("Dispositivos", "Para encontrar teléfonos cercanos, abre “Ver otra pantalla” y pulsa “Buscar teléfonos cercanos”. Ambos equipos deben estar en la misma Wi-Fi.", Icons.Default.Devices)
                     Page.HISTORY -> InfoPage("Historial", "Todavía no hay sesiones guardadas. En esta sección se mostrarán fecha, dispositivo y duración; nunca grabaciones automáticas.", Icons.Default.History)
                     Page.SETTINGS -> SettingsPage(accentIndex, onAccentChange)
                     Page.SHARE -> ShareSetupPage(accent, pairing, onStartCapture) { pairing.stopHosting(); page = Page.HOME }
@@ -244,7 +244,7 @@ private fun ShareSetupPage(accent: Color, pairing: LocalPairingManager, onStartC
         object : LocalPairingManager.Listener {
             override fun onPeerFound(peer: LocalPairingManager.Peer) {}
             override fun onPairRequest(peer: LocalPairingManager.Peer) { pendingPeer = peer }
-            override fun onPairResult(success: Boolean, message: String) { status = message }
+            override fun onPairResult(success: Boolean, message: String) { status = message; pendingPeer = null }
             override fun onError(message: String) { status = message }
         }
     }
