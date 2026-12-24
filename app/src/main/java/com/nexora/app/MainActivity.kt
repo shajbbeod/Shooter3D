@@ -121,7 +121,7 @@ private fun NexoraShell(accent: Color, accentIndex: Int, onAccentChange: (Int) -
                     Page.DEVICES -> InfoPage("Dispositivos", "Aquí aparecerán los teléfonos cercanos cuando se implemente el descubrimiento local.", Icons.Default.Devices)
                     Page.HISTORY -> InfoPage("Historial", "Todavía no hay sesiones guardadas. En esta sección se mostrarán fecha, dispositivo y duración; nunca grabaciones automáticas.", Icons.Default.History)
                     Page.SETTINGS -> SettingsPage(accentIndex, onAccentChange)
-                    Page.SHARE -> ShareSetupPage(accent, pairing, onStartCapture) { page = Page.HOME }
+                    Page.SHARE -> ShareSetupPage(accent, pairing, onStartCapture) { pairing.stopHosting(); page = Page.HOME }
                     Page.RECEIVE -> ReceiveSetupPage(accent, pairing) { page = Page.HOME }
                 }
                 Spacer(Modifier.weight(1f))
