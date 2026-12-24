@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,7 +47,9 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun NexoraApp() {
-    var accentIndex by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("nexora_settings", android.content.Context.MODE_PRIVATE) }
+    var accentIndex by remember { mutableIntStateOf(preferences.getInt("accent_index", 0).coerceIn(0, accents.lastIndex)) }
     val accent = accents[accentIndex].color
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -55,7 +58,7 @@ private fun NexoraApp() {
             onPrimary = Color.White, onBackground = Color.White, onSurface = Color.White
         )
     ) {
-        NexoraShell(accent, accentIndex, { accentIndex = it })
+        NexoraShell(accent, accentIndex, { selected -> accentIndex = selected; preferences.edit().putInt("accent_index", selected).apply() })
     }
 }
 
