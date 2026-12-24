@@ -1,6 +1,13 @@
 package com.nexora.app
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -41,12 +48,36 @@ private enum class Page { HOME, DEVICES, HISTORY, SETTINGS, SHARE, RECEIVE }
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { NexoraApp() }
+        val captureLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val data = result.data
+            if (result.resultCode == RESULT_OK && data != null) {
+                val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
+                    putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
+                    putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
+                }
+                ContextCompat.startForegroundService(this, serviceIntent)
+            }
+        }
+        val launchCapture = {
+            val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            captureLauncher.launch(manager.createScreenCaptureIntent())
+        }
+        val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) launchCapture()
+        }
+        setContent {
+            NexoraApp(onStartCapture = {
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else launchCapture()
+            })
+        }
     }
 }
 
 @Composable
-private fun NexoraApp() {
+private fun NexoraApp(onStartCapture: () -> Unit) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("nexora_settings", android.content.Context.MODE_PRIVATE) }
     var accentIndex by remember { mutableIntStateOf(preferences.getInt("accent_index", 0).coerceIn(0, accents.lastIndex)) }
@@ -58,12 +89,12 @@ private fun NexoraApp() {
             onPrimary = Color.White, onBackground = Color.White, onSurface = Color.White
         )
     ) {
-        NexoraShell(accent, accentIndex, { selected -> accentIndex = selected; preferences.edit().putInt("accent_index", selected).apply() })
+        NexoraShell(accent, accentIndex, { selected -> accentIndex = selected; preferences.edit().putInt("accent_index", selected).apply() }, onStartCapture)
     }
 }
 
 @Composable
-private fun NexoraShell(accent: Color, accentIndex: Int, onAccentChange: (Int) -> Unit) {
+private fun NexoraShell(accent: Color, accentIndex: Int, onAccentChange: (Int) -> Unit, onStartCapture: () -> Unit) {
     var page by remember { mutableStateOf(Page.HOME) }
     var menuOpen by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Listo para conectar tus dispositivos") }
@@ -87,7 +118,7 @@ private fun NexoraShell(accent: Color, accentIndex: Int, onAccentChange: (Int) -
                     Page.DEVICES -> InfoPage("Dispositivos", "Aquí aparecerán los teléfonos cercanos cuando se implemente el descubrimiento local.", Icons.Default.Devices)
                     Page.HISTORY -> InfoPage("Historial", "Todavía no hay sesiones guardadas. En esta sección se mostrarán fecha, dispositivo y duración; nunca grabaciones automáticas.", Icons.Default.History)
                     Page.SETTINGS -> SettingsPage(accentIndex, onAccentChange)
-                    Page.SHARE -> SetupPage("Compartir mi pantalla", "Antes de transmitir, Android mostrará su permiso oficial de captura. La sesión tendrá un indicador visible y podrás detenerla desde este teléfono.", "Preparación para compartir", accent) { page = Page.HOME }
+                    Page.SHARE -> ShareSetupPage(accent, onStartCapture) { page = Page.HOME }
                     Page.RECEIVE -> SetupPage("Ver otra pantalla", "Cuando el descubrimiento local esté disponible, aquí aparecerán los teléfonos cercanos. Tendrás que confirmar el PIN y aceptar la solicitud en ambos dispositivos.", "Preparación para recibir", accent) { page = Page.HOME }
                 }
                 Spacer(Modifier.weight(1f))
@@ -171,6 +202,31 @@ private fun SetupPage(title: String, description: String, subtitle: String, acce
         Spacer(Modifier.height(22.dp))
         Text("Esta pantalla es una preparación visual. La conexión, el QR y el PIN reales todavía no están implementados.", color = Color(0xFFFFD27A), fontSize = 12.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(22.dp))
+        OutlinedButton(onClick = onBack) { Text("Volver al inicio", color = accent) }
+    }
+}
+
+@Composable
+private fun ShareSetupPage(accent: Color, onStartCapture: () -> Unit, onBack: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Compartir mi pantalla", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(20.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0B2038)), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.ScreenShare, contentDescription = null, tint = accent, modifier = Modifier.size(44.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("Permiso oficial de Android", color = accent, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(10.dp))
+                Text("Al continuar, Android te preguntará si autorizas la captura de pantalla. NEXORA mostrará una notificación permanente con la opción Detener.", color = Color(0xFFB7CDE2), textAlign = TextAlign.Center, lineHeight = 21.sp)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Esta etapa comprueba la captura local autorizada. Todavía no envía la imagen a otro teléfono.", color = Color(0xFFFFD27A), fontSize = 12.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = onStartCapture, modifier = Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = accent), shape = RoundedCornerShape(16.dp)) {
+            Text("Autorizar captura", color = Color.White, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = onBack) { Text("Volver al inicio", color = accent) }
     }
 }
