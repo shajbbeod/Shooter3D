@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.io.OutputStreamWriter
 import java.io.PrintWriter
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -126,15 +127,14 @@ class LocalPairingManager(context: Context) {
     }
 
     fun approvePendingPair(approved: Boolean, listener: Listener) {
-        val socket: Socket?
-        val validPin: Boolean
-        synchronized(this) {
-            socket = pendingSocket
-            validPin = pendingPinValid
+        val (socket, validPin) = synchronized(this) {
+            val currentSocket = pendingSocket
+            val pinWasValid = pendingPinValid
             pendingSocket = null
             pendingPinValid = false
             pendingTimeout?.cancel(false)
             pendingTimeout = null
+            currentSocket to pinWasValid
         }
         if (socket == null) {
             post { listener.onPairResult(false, "La solicitud ya no está disponible.") }
@@ -143,7 +143,7 @@ class LocalPairingManager(context: Context) {
         executor.execute {
             try {
                 val accepted = approved && validPin
-                PrintWriter(socket.getOutputStream(), true, Charsets.UTF_8).println(if (accepted) "NEXORA_OK" else "NEXORA_DENIED")
+                PrintWriter(OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8), true).println(if (accepted) "NEXORA_OK" else "NEXORA_DENIED")
                 socket.close()
                 post {
                     listener.onPairResult(
