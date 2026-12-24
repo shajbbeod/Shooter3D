@@ -34,6 +34,7 @@ class LocalPairingManager(context: Context) {
     @Volatile private var active = true
     @Volatile private var currentPin: String? = null
     @Volatile private var pendingSocket: Socket? = null
+    @Volatile private var pendingPinValid: Boolean = false
 
     fun startHosting(deviceName: String, listener: Listener): String {
         stopDiscovery()
@@ -70,9 +71,12 @@ class LocalPairingManager(context: Context) {
                             val request = reader.readLine() ?: ""
                             val parts = request.split("|")
                             if (parts.size == 2 && parts[0] == "NEXORA_PAIR") {
-                                listener.onPairRequest(Peer(client.inetAddress.hostAddress ?: "Dispositivo", client.inetAddress.hostAddress ?: "", client.port))
-                                // La confirmación final se realiza con approvePendingPair tras la aceptación visible.
-                                synchronized(this) { pendingSocket = client }
+                                synchronized(this) {
+                                    try { pendingSocket?.close() } catch (_: Exception) {}
+                                    pendingSocket = client
+                                    pendingPinValid = parts[1] == currentPin
+                                }
+                                listener.onPairRequest(Peer("Teléfono cercano", client.inetAddress.hostAddress ?: "", client.port))
                             } else {
                                 client.close()
                             }
@@ -88,7 +92,7 @@ class LocalPairingManager(context: Context) {
         return pin
     }
 
-    fun approvePendingPair(approved: Boolean, suppliedPin: String, listener: Listener) {
+    fun approvePendingPair(approved: Boolean, listener: Listener) {
         val socket = pendingSocket
         if (socket == null) {
             listener.onPairResult(false, "La solicitud ya no está disponible.")
@@ -96,11 +100,11 @@ class LocalPairingManager(context: Context) {
         }
         executor.execute {
             try {
-                val expected = currentPin
-                val valid = approved && expected != null && suppliedPin == expected
+                val valid = approved && pendingPinValid
                 PrintWriter(socket.getOutputStream(), true).println(if (valid) "NEXORA_OK" else "NEXORA_DENIED")
                 socket.close()
                 pendingSocket = null
+                pendingPinValid = false
                 listener.onPairResult(valid, if (valid) "Dispositivo emparejado en la red local." else "Solicitud rechazada o PIN incorrecto.")
             } catch (e: Exception) {
                 listener.onPairResult(false, "No se pudo completar el emparejamiento.")
@@ -166,6 +170,7 @@ class LocalPairingManager(context: Context) {
         active = false
         try { pendingSocket?.close() } catch (_: Exception) {}
         pendingSocket = null
+        pendingPinValid = false
         try { server?.close() } catch (_: Exception) {}
         server = null
         registration?.let {
