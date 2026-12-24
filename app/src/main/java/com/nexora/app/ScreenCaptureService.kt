@@ -8,20 +8,11 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.hardware.display.DisplayManager
-import android.hardware.display.VirtualDisplay
-import android.media.ImageReader
-import android.media.projection.MediaProjection
-import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
-import android.util.DisplayMetrics
-import android.view.WindowManager
 
 class ScreenCaptureService : Service() {
-    private var projection: MediaProjection? = null
-    private var virtualDisplay: VirtualDisplay? = null
-    private var imageReader: ImageReader? = null
+    private var session: WebRtcScreenSession? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -35,43 +26,23 @@ class ScreenCaptureService : Service() {
             @Suppress("DEPRECATION")
             intent?.getParcelableExtra(EXTRA_RESULT_DATA)
         }
-        if (resultData == null) {
+        if (resultData == null || resultCode == 0) {
             stopSelf()
             return START_NOT_STICKY
         }
 
         createNotificationChannel()
-        val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         } else {
-            startForeground(NOTIFICATION_ID, notification)
+            startForeground(NOTIFICATION_ID, buildNotification())
         }
 
         try {
-            val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            projection = manager.getMediaProjection(resultCode, resultData)
-            projection?.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() {
-                    releaseCapture()
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf()
-                }
-            }, null)
-
-            val metrics = resources.displayMetrics
-            val width = metrics.widthPixels.coerceAtLeast(1)
-            val height = metrics.heightPixels.coerceAtLeast(1)
-            val density = metrics.densityDpi
-            imageReader = ImageReader.newInstance(width, height, android.graphics.PixelFormat.RGBA_8888, 2)
-            imageReader?.setOnImageAvailableListener({ reader ->
-                reader.acquireLatestImage()?.close()
-            }, null)
-            virtualDisplay = projection?.createVirtualDisplay(
-                "NEXORA-ScreenCapture", width, height, density,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                imageReader?.surface, null, null
-            )
+            session = WebRtcScreenSession.broadcaster(this, resultData).also { active ->
+                active.onError = { stopCapture() }
+                active.start()
+            }
         } catch (_: Exception) {
             stopCapture()
         }
@@ -93,7 +64,7 @@ class ScreenCaptureService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("NEXORA está compartiendo")
-            .setContentText("La captura está activa. Pulsa Detener para finalizarla.")
+            .setContentText("Vídeo cifrado activo. Pulsa Detener para finalizar.")
             .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Detener", stopPending).build())
@@ -108,20 +79,17 @@ class ScreenCaptureService : Service() {
     }
 
     private fun stopCapture() {
-        releaseCapture()
+        session?.close()
+        session = null
+        SessionSocket.close()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
-    private fun releaseCapture() {
-        virtualDisplay?.release()
-        virtualDisplay = null
-        imageReader?.setOnImageAvailableListener(null, null)
-        imageReader?.close()
-        imageReader = null
-        val activeProjection = projection
-        projection = null
-        activeProjection?.stop()
+    override fun onDestroy() {
+        session?.close()
+        session = null
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
