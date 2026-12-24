@@ -310,7 +310,7 @@ private fun ReceiveSetupPage(accent: Color, pairing: LocalPairingManager, onBack
     val listener = remember(pairing) {
         object : LocalPairingManager.Listener {
             override fun onPeerFound(peer: LocalPairingManager.Peer) {
-                if (peers.none { it.host == peer.host && it.port == peer.port }) peers = peers + peer
+                if (peers.none { it.host == peer.host && it.port == peer.port }) peers.add(peer)
             }
             override fun onPairRequest(peer: LocalPairingManager.Peer) {}
             override fun onPairResult(success: Boolean, message: String) { status = message }
