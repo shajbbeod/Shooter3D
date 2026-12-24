@@ -14,6 +14,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".ScreenViewerActivity" android:exported="false" android:screenOrientation="sensor" />
         <service
             android:name=".ScreenCaptureService"
             android:exported="false"
