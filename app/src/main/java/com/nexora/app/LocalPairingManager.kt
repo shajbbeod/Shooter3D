@@ -144,7 +144,7 @@ class LocalPairingManager(context: Context) {
             try {
                 val accepted = approved && validPin
                 PrintWriter(OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8), true).println(if (accepted) "NEXORA_OK" else "NEXORA_DENIED")
-                if (accepted) SessionSocket.attach(socket) else socket.close()
+                if (accepted) { socket.soTimeout = 0; SessionSocket.attach(socket) } else socket.close()
                 post {
                     listener.onPairResult(
                         accepted,
