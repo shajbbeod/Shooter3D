@@ -35,7 +35,7 @@ private val accents = listOf(
     Accent("Cian futurista", Color(0xFF20CFE5)),
     Accent("Dorado premium", Color(0xFFE7B84B))
 )
-private enum class Page { HOME, DEVICES, HISTORY, SETTINGS }
+private enum class Page { HOME, DEVICES, HISTORY, SETTINGS, SHARE, RECEIVE }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,10 +80,12 @@ private fun NexoraShell(accent: Color, accentIndex: Int, onAccentChange: (Int) -
                     Spacer(Modifier.size(48.dp))
                 }
                 when (page) {
-                    Page.HOME -> HomePage(accent, message, { message = it })
+                    Page.HOME -> HomePage(accent, { page = Page.SHARE }, { page = Page.RECEIVE })
                     Page.DEVICES -> InfoPage("Dispositivos", "Aquí aparecerán los teléfonos cercanos cuando se implemente el descubrimiento local.", Icons.Default.Devices)
                     Page.HISTORY -> InfoPage("Historial", "Todavía no hay sesiones guardadas. En esta sección se mostrarán fecha, dispositivo y duración; nunca grabaciones automáticas.", Icons.Default.History)
                     Page.SETTINGS -> SettingsPage(accentIndex, onAccentChange)
+                    Page.SHARE -> SetupPage("Compartir mi pantalla", "Antes de transmitir, Android mostrará su permiso oficial de captura. La sesión tendrá un indicador visible y podrás detenerla desde este teléfono.", "Preparación para compartir", accent) { page = Page.HOME }
+                    Page.RECEIVE -> SetupPage("Ver otra pantalla", "Cuando el descubrimiento local esté disponible, aquí aparecerán los teléfonos cercanos. Tendrás que confirmar el PIN y aceptar la solicitud en ambos dispositivos.", "Preparación para recibir", accent) { page = Page.HOME }
                 }
                 Spacer(Modifier.weight(1f))
                 Text("SESIÓN SIEMPRE VISIBLE Y AUTORIZADA", color = Color(0xFF6F91B2), fontSize = 9.sp, letterSpacing = 1.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
@@ -114,7 +116,7 @@ private fun DrawerEntry(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomePage(accent: Color, message: String, onMessage: (String) -> Unit) {
+private fun HomePage(accent: Color, onShare: () -> Unit, onReceive: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(30.dp))
         Box(
@@ -130,15 +132,11 @@ private fun HomePage(accent: Color, message: String, onMessage: (String) -> Unit
         Spacer(Modifier.height(8.dp))
         Text("Conexiones inteligentes,\nen tiempo real.", color = Color(0xFFB8DFFF), fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 23.sp)
         Spacer(Modifier.height(48.dp))
-        MainAction("Compartir mi pantalla", accent, { Icon(Icons.Default.ScreenShare, null) }) {
-            onMessage("La captura solo comenzará después de tu autorización.")
-        }
+        MainAction("Compartir mi pantalla", accent, { Icon(Icons.Default.ScreenShare, null) }, onShare)
         Spacer(Modifier.height(14.dp))
-        MainAction("Ver otra pantalla", accent, { Icon(Icons.Default.Cast, null) }) {
-            onMessage("La búsqueda real de dispositivos llegará en la siguiente etapa.")
-        }
+        MainAction("Ver otra pantalla", accent, { Icon(Icons.Default.Cast, null) }, onReceive)
         Spacer(Modifier.height(24.dp))
-        Text(message, color = Color(0xFFB7CDE2), fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text("Conexión cercana • Solo visualización • Con consentimiento", color = Color(0xFFB7CDE2), fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -150,6 +148,27 @@ private fun InfoPage(title: String, description: String, icon: androidx.compose.
         Text(title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         Text(description, color = Color(0xFFB7CDE2), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+    }
+}
+
+@Composable
+private fun SetupPage(title: String, description: String, subtitle: String, accent: Color, onBack: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(22.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0B2038)), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.Cast, contentDescription = null, tint = accent, modifier = Modifier.size(42.dp))
+                Spacer(Modifier.height(12.dp))
+                Text(subtitle, color = accent, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(10.dp))
+                Text(description, color = Color(0xFFB7CDE2), textAlign = TextAlign.Center, lineHeight = 21.sp)
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        Text("Esta pantalla es una preparación visual. La conexión, el QR y el PIN reales todavía no están implementados.", color = Color(0xFFFFD27A), fontSize = 12.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(22.dp))
+        OutlinedButton(onClick = onBack) { Text("Volver al inicio", color = accent) }
     }
 }
 
