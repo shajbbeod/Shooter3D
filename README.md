@@ -2,7 +2,7 @@
 
 Aplicación Android para compartir de forma **visible y autorizada** la pantalla de un teléfono con otro dispositivo Android cercano.
 
-> Estado: etapa de captura local autorizada. La app ya solicita el consentimiento de MediaProjection y mantiene una notificación de primer plano con acción para detener. Todavía no transmite vídeo a otro teléfono ni realiza emparejamientos reales.
+> Estado: captura local autorizada y núcleo inicial de descubrimiento/emparejamiento Wi-Fi añadidos. La interfaz todavía no está conectada a ese núcleo; aún no hay transmisión de vídeo entre teléfonos. La captura y el emparejamiento requieren pruebas en dispositivos físicos.
 
 ## Decisiones de producto
 
@@ -24,13 +24,13 @@ Aplicación Android para compartir de forma **visible y autorizada** la pantalla
 - Kotlin + Jetpack Compose para Android.
 - Android MediaProjection para captura con consentimiento del sistema.
 - WebRTC como candidato para transporte de audio/vídeo en tiempo real.
-- Descubrimiento local mediante APIs Android compatibles; la elección final se validará en dispositivos reales, especialmente en Android 8 y teléfonos sin Google Play Services.
+- Descubrimiento local por Android NSD (DNS-SD/mDNS) y sockets TCP para la primera fase en una misma red Wi-Fi. La compatibilidad real debe probarse en Android 8–15 y distintos routers; Wi-Fi Direct queda como fase posterior.
 
 ## Etapas
 
 1. Base Android, identidad visual, navegación y preferencias locales.
 2. Consentimiento MediaProjection y servicio de captura visible con opción de detener (implementación inicial; pendiente de prueba en dispositivo).
-3. Descubrimiento local y emparejamiento mediante QR/PIN.
+3. Núcleo inicial añadido para descubrir servicios NEXORA por DNS-SD/mDNS y validar un PIN de seis dígitos en la misma red Wi-Fi. Falta conectarlo a las pantallas de la app y probarlo en dos teléfonos reales; QR y transmisión de vídeo siguen pendientes.
 4. Transporte de vídeo local, adaptación de calidad y audio opcional.
 5. Historial, ajustes, accesibilidad, pruebas y APK de depuración.
 
