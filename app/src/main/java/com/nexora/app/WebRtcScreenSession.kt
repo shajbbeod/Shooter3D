@@ -38,7 +38,7 @@ class WebRtcScreenSession private constructor(
     private val renderer: SurfaceViewRenderer?
 ) {
     private val main = Handler(Looper.getMainLooper())
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = Executors.newCachedThreadPool()
     private val writeLock = Any()
     private val pendingCandidates = ConcurrentLinkedQueue<IceCandidate>()
     @Volatile private var remoteDescriptionSet = false
