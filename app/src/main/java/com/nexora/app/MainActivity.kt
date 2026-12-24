@@ -5,10 +5,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ScreenShare
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,82 +26,80 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val Midnight = Color(0xFF061426)
-private val ElectricBlue = Color(0xFF168BFF)
-private val IceBlue = Color(0xFF8BD2FF)
+private data class Accent(val name: String, val color: Color)
+private val accents = listOf(
+    Accent("Azul eléctrico", Color(0xFF168BFF)),
+    Accent("Morado neón", Color(0xFF9B5CFF)),
+    Accent("Verde tecnológico", Color(0xFF20C997)),
+    Accent("Rojo energía", Color(0xFFFF5263)),
+    Accent("Cian futurista", Color(0xFF20CFE5)),
+    Accent("Dorado premium", Color(0xFFE7B84B))
+)
+private enum class Page { HOME, DEVICES, HISTORY, SETTINGS }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { NexoraTheme { NexoraHome() } }
+        setContent { NexoraApp() }
     }
 }
 
 @Composable
-private fun NexoraTheme(content: @Composable () -> Unit) {
+private fun NexoraApp() {
+    var accentIndex by remember { mutableIntStateOf(0) }
+    val accent = accents[accentIndex].color
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = ElectricBlue, secondary = IceBlue, background = Midnight,
-            surface = Color(0xFF0B2038), onPrimary = Color.White,
-            onBackground = Color.White, onSurface = Color.White
-        ), content = content
-    )
+            primary = accent, secondary = Color(0xFF8BD2FF),
+            background = Midnight, surface = Color(0xFF0B2038),
+            onPrimary = Color.White, onBackground = Color.White, onSurface = Color.White
+        )
+    ) {
+        NexoraShell(accent, accentIndex, { accentIndex = it })
+    }
 }
 
 @Composable
-private fun NexoraHome() {
-    var message by remember { mutableStateOf("Listo para conectar tus dispositivos") }
+private fun NexoraShell(accent: Color, accentIndex: Int, onAccentChange: (Int) -> Unit) {
+    var page by remember { mutableStateOf(Page.HOME) }
     var menuOpen by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("Listo para conectar tus dispositivos") }
+
     Surface(Modifier.fillMaxSize(), color = Midnight) {
         Box(Modifier.fillMaxSize().background(
             Brush.verticalGradient(listOf(Color(0xFF102B4A), Midnight, Color(0xFF030B16)))
         )) {
-            Column(
-                Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 14.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { menuOpen = !menuOpen }) {
-                        Icon(Icons.Default.Menu, contentDescription = "Abrir menú", tint = IceBlue)
+                        Icon(Icons.Default.Menu, contentDescription = "Abrir menú", tint = accent)
                     }
                     Spacer(Modifier.weight(1f))
-                    Text("CONEXIÓN LOCAL", color = IceBlue, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                    Text("CONEXIÓN LOCAL", color = accent, fontSize = 10.sp, letterSpacing = 1.5.sp)
                     Spacer(Modifier.weight(1f))
                     Spacer(Modifier.size(48.dp))
                 }
-                Spacer(Modifier.height(48.dp))
-                Box(
-                    Modifier.size(112.dp).background(
-                        Brush.radialGradient(listOf(Color(0x663BAAFF), Color(0x11168BFF), Color.Transparent)),
-                        RoundedCornerShape(32.dp)
-                    ), contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Cast, "Símbolo inalámbrico", tint = IceBlue, modifier = Modifier.size(66.dp))
-                }
-                Spacer(Modifier.height(18.dp))
-                Text("NEXORA", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 5.sp)
-                Spacer(Modifier.height(8.dp))
-                Text("Conexiones inteligentes,\nen tiempo real.", color = IceBlue, fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 23.sp)
-                Spacer(Modifier.height(58.dp))
-                MainAction("Compartir mi pantalla", { Icon(Icons.Default.ScreenShare, null) }) {
-                    message = "La captura requerirá tu autorización mediante Android."
-                }
-                Spacer(Modifier.height(16.dp))
-                MainAction("Ver otra pantalla", { Icon(Icons.Default.Cast, null) }) {
-                    message = "La búsqueda de dispositivos se incorporará en la siguiente etapa."
+                when (page) {
+                    Page.HOME -> HomePage(accent, message, { message = it })
+                    Page.DEVICES -> InfoPage("Dispositivos", "Aquí aparecerán los teléfonos cercanos cuando se implemente el descubrimiento local.", Icons.Default.Devices)
+                    Page.HISTORY -> InfoPage("Historial", "Todavía no hay sesiones guardadas. En esta sección se mostrarán fecha, dispositivo y duración; nunca grabaciones automáticas.", Icons.Default.History)
+                    Page.SETTINGS -> SettingsPage(accentIndex, onAccentChange)
                 }
                 Spacer(Modifier.weight(1f))
-                Text(message, color = Color(0xFFB7CDE2), fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp))
-                Text("SESIÓN SIEMPRE VISIBLE Y AUTORIZADA", color = Color(0xFF6F91B2), fontSize = 9.sp, letterSpacing = 1.sp)
+                Text("SESIÓN SIEMPRE VISIBLE Y AUTORIZADA", color = Color(0xFF6F91B2), fontSize = 9.sp, letterSpacing = 1.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
             }
             if (menuOpen) {
                 Column(
-                    Modifier.align(Alignment.TopStart).padding(top = 62.dp, start = 14.dp)
-                        .background(Color(0xF20A1D33), RoundedCornerShape(18.dp)).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    Modifier.align(Alignment.TopStart).padding(top = 58.dp, start = 12.dp)
+                        .width(230.dp).background(Color(0xF20A1D33), RoundedCornerShape(18.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("NEXORA", color = IceBlue, fontWeight = FontWeight.Bold)
-                    listOf("Inicio", "Dispositivos", "Historial", "Ajustes").forEach { Text(it, color = Color.White) }
-                    Text("Cerrar menú", color = IceBlue)
+                    Text("NEXORA", color = accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    DrawerEntry("Inicio") { page = Page.HOME; menuOpen = false }
+                    DrawerEntry("Dispositivos") { page = Page.DEVICES; menuOpen = false }
+                    DrawerEntry("Historial") { page = Page.HISTORY; menuOpen = false }
+                    DrawerEntry("Ajustes") { page = Page.SETTINGS; menuOpen = false }
+                    TextButton(onClick = { menuOpen = false }) { Text("Cerrar menú", color = accent) }
                 }
             }
         }
@@ -105,11 +107,89 @@ private fun NexoraHome() {
 }
 
 @Composable
-private fun MainAction(label: String, icon: @Composable () -> Unit, onClick: () -> Unit) {
+private fun DrawerEntry(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Text(label, color = Color.White, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun HomePage(accent: Color, message: String, onMessage: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(30.dp))
+        Box(
+            Modifier.size(112.dp).background(
+                Brush.radialGradient(listOf(accent.copy(alpha = 0.42f), accent.copy(alpha = 0.08f), Color.Transparent)),
+                RoundedCornerShape(32.dp)
+            ), contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Cast, "Símbolo inalámbrico", tint = accent, modifier = Modifier.size(66.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("NEXORA", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 5.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("Conexiones inteligentes,\nen tiempo real.", color = Color(0xFFB8DFFF), fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 23.sp)
+        Spacer(Modifier.height(48.dp))
+        MainAction("Compartir mi pantalla", accent, { Icon(Icons.Default.ScreenShare, null) }) {
+            onMessage("La captura solo comenzará después de tu autorización.")
+        }
+        Spacer(Modifier.height(14.dp))
+        MainAction("Ver otra pantalla", accent, { Icon(Icons.Default.Cast, null) }) {
+            onMessage("La búsqueda real de dispositivos llegará en la siguiente etapa.")
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(message, color = Color(0xFFB7CDE2), fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun InfoPage(title: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Column(Modifier.fillMaxWidth().padding(top = 42.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, contentDescription = null, tint = Color(0xFF8BD2FF), modifier = Modifier.size(54.dp))
+        Spacer(Modifier.height(18.dp))
+        Text(title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        Text(description, color = Color(0xFFB7CDE2), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+    }
+}
+
+@Composable
+private fun SettingsPage(selected: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 28.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Palette, contentDescription = null, tint = Color(0xFF8BD2FF))
+            Spacer(Modifier.width(12.dp))
+            Text("Personalización", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Elige el color principal de NEXORA.", color = Color(0xFFB7CDE2), fontSize = 14.sp)
+        Spacer(Modifier.height(18.dp))
+        accents.forEachIndexed { index, item ->
+            Card(
+                onClick = { onSelect(index) },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF0B2038)),
+                border = if (selected == index) androidx.compose.foundation.BorderStroke(1.dp, item.color) else null
+            ) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(22.dp).background(item.color, RoundedCornerShape(50)))
+                    Spacer(Modifier.width(14.dp))
+                    Text(item.name, color = Color.White, modifier = Modifier.weight(1f))
+                    if (selected == index) Text("✓", color = item.color, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("El cambio se aplica al instante. La selección se conserva mientras la app permanece abierta.", color = Color(0xFF7897B5), fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun MainAction(label: String, accent: Color, icon: @Composable () -> Unit, onClick: () -> Unit) {
     Button(
         onClick = onClick, modifier = Modifier.fillMaxWidth().height(62.dp),
         shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = ElectricBlue, contentColor = Color.White)
+        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White)
     ) {
         icon()
         Spacer(Modifier.size(12.dp))
