@@ -66,14 +66,14 @@ class LocalPairingManager(context: Context) {
                     val client = socketServer.accept()
                     executor.execute {
                         try {
-                            pendingSocket = client
                             val reader = BufferedReader(InputStreamReader(client.getInputStream()))
                             val request = reader.readLine() ?: ""
                             val parts = request.split("|")
                             if (parts.size == 2 && parts[0] == "NEXORA_PAIR") {
                                 synchronized(this) {
-                                    try { pendingSocket?.close() } catch (_: Exception) {}
+                                    val previous = pendingSocket
                                     pendingSocket = client
+                                    try { if (previous !== client) previous?.close() } catch (_: Exception) {}
                                     pendingPinValid = parts[1] == currentPin
                                 }
                                 listener.onPairRequest(Peer("Teléfono cercano", client.inetAddress.hostAddress ?: "", client.port))
