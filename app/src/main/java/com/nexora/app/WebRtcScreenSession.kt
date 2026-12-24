@@ -1,0 +1,280 @@
+package com.nexora.app
+
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONObject
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
+import org.webrtc.EglBase
+import org.webrtc.IceCandidate
+import org.webrtc.MediaConstraints
+import org.webrtc.PeerConnection
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.ScreenCapturerAndroid
+import org.webrtc.SdpObserver
+import org.webrtc.SessionDescription
+import org.webrtc.SurfaceViewRenderer
+import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoSource
+import org.webrtc.VideoTrack
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.PrintWriter
+import java.net.Socket
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executors
+
+/**
+ * Peer-to-peer screen video. WebRTC transports media using DTLS-SRTP encryption;
+ * the local TCP socket is used only for SDP/ICE signaling after PIN approval.
+ */
+class WebRtcScreenSession private constructor(
+    private val context: Context,
+    private val socket: Socket,
+    private val broadcaster: Boolean,
+    private val permissionData: Intent?,
+    private val renderer: SurfaceViewRenderer?
+) {
+    private val main = Handler(Looper.getMainLooper())
+    private val executor = Executors.newSingleThreadExecutor()
+    private val writeLock = Any()
+    private val pendingCandidates = ConcurrentLinkedQueue<IceCandidate>()
+    @Volatile private var remoteDescriptionSet = false
+    @Volatile private var closed = false
+    private var egl: EglBase? = null
+    private var factory: PeerConnectionFactory? = null
+    private var peer: PeerConnection? = null
+    private var capturer: ScreenCapturerAndroid? = null
+    private var surfaceHelper: SurfaceTextureHelper? = null
+    private var videoSource: VideoSource? = null
+    private var localTrack: VideoTrack? = null
+
+    fun start() {
+        executor.execute {
+            try {
+                socket.soTimeout = 0
+                initializeFactory()
+                createPeer()
+                startSignalingReader()
+                if (broadcaster) startCaptureAndOffer()
+            } catch (error: Exception) {
+                main.post { onError?.invoke(error.message ?: "No se pudo iniciar el vídeo.") }
+                close()
+            }
+        }
+    }
+
+    @Volatile var onError: ((String) -> Unit)? = null
+
+    private fun initializeFactory() {
+        egl = EglBase.create()
+        PeerConnectionFactory.initialize(
+            PeerConnectionFactory.InitializationOptions.builder(context)
+                .createInitializationOptions()
+        )
+        val eglContext = egl!!.eglBaseContext
+        factory = PeerConnectionFactory.builder()
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglContext, true, true))
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglContext))
+            .createPeerConnectionFactory()
+        renderer?.init(eglContext, null)
+        renderer?.setEnableHardwareScaler(true)
+        renderer?.setMirror(false)
+    }
+
+    private fun createPeer() {
+        val config = PeerConnection.RTCConfiguration(emptyList())
+        peer = factory?.createPeerConnection(config, object : PeerConnection.Observer {
+            override fun onSignalingChange(state: PeerConnection.SignalingState) {}
+            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
+                if (state == PeerConnection.IceConnectionState.FAILED ||
+                    state == PeerConnection.IceConnectionState.DISCONNECTED) {
+                    main.post { onError?.invoke("La conexión de vídeo se interrumpió.") }
+                }
+            }
+            override fun onIceConnectionReceivingChange(receiving: Boolean) {}
+            override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {}
+            override fun onIceCandidate(candidate: IceCandidate) {
+                send(JSONObject().put("type", "ice")
+                    .put("sdp", candidate.sdp)
+                    .put("mid", candidate.sdpMid)
+                    .put("line", candidate.sdpMLineIndex))
+            }
+            override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) {}
+            override fun onAddStream(stream: org.webrtc.MediaStream) {
+                stream.videoTracks.firstOrNull()?.let { attachRemoteTrack(it) }
+            }
+            override fun onRemoveStream(stream: org.webrtc.MediaStream) {}
+            override fun onDataChannel(channel: org.webrtc.DataChannel) {}
+            override fun onRenegotiationNeeded() {}
+            override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) {
+                (receiver.track() as? VideoTrack)?.let { attachRemoteTrack(it) }
+            }
+            override fun onTrack(transceiver: org.webrtc.RtpTransceiver) {
+                (transceiver.receiver.track() as? VideoTrack)?.let { attachRemoteTrack(it) }
+            }
+        }) ?: error("No se pudo crear la conexión WebRTC.")
+    }
+
+    private fun attachRemoteTrack(track: VideoTrack) {
+        renderer?.let { view -> main.post { track.addSink(view) } }
+    }
+
+    private fun startCaptureAndOffer() {
+        val permission = permissionData ?: error("Falta el permiso de captura de Android.")
+        val source = factory!!.createVideoSource(true)
+        videoSource = source
+        surfaceHelper = SurfaceTextureHelper.create("NEXORA-ScreenCapture", egl!!.eglBaseContext)
+        capturer = ScreenCapturerAndroid(permission, object : android.media.projection.MediaProjection.Callback() {
+            override fun onStop() {
+                main.post { onError?.invoke("La captura de pantalla fue detenida.") }
+                close()
+            }
+        })
+        capturer!!.initialize(surfaceHelper, context, source.capturerObserver)
+        capturer!!.startCapture(1280, 720, 30)
+        localTrack = factory!!.createVideoTrack("NEXORA_SCREEN", source).also {
+            it.setEnabled(true)
+            peer!!.addTrack(it, listOf("NEXORA_STREAM"))
+        }
+        peer!!.createOffer(object : BaseSdpObserver() {
+            override fun onCreateSuccess(description: SessionDescription) {
+                peer?.setLocalDescription(object : BaseSdpObserver() {
+                    override fun onSetSuccess() {
+                        send(JSONObject().put("type", "offer").put("sdp", description.description))
+                    }
+                    override fun onSetFailure(error: String) { fail("No se pudo preparar la oferta: $error") }
+                }, description)
+            }
+            override fun onCreateFailure(error: String) { fail("No se pudo crear la oferta: $error") }
+        }, MediaConstraints())
+    }
+
+    private fun startSignalingReader() {
+        executor.execute {
+            try {
+                val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
+                while (!closed) {
+                    val line = reader.readLine() ?: break
+                    handleSignal(JSONObject(line))
+                }
+                if (!closed) main.post { onError?.invoke("El otro teléfono cerró la sesión.") }
+            } catch (error: Exception) {
+                if (!closed) main.post { onError?.invoke("Se perdió la señalización: ${error.message ?: "error de red"}") }
+            }
+        }
+    }
+
+    private fun handleSignal(message: JSONObject) {
+        when (message.optString("type")) {
+            "offer" -> {
+                if (broadcaster) return
+                val description = SessionDescription(SessionDescription.Type.OFFER, message.getString("sdp"))
+                peer?.setRemoteDescription(object : BaseSdpObserver() {
+                    override fun onSetSuccess() {
+                        remoteDescriptionSet = true
+                        drainCandidates()
+                        peer?.createAnswer(object : BaseSdpObserver() {
+                            override fun onCreateSuccess(answer: SessionDescription) {
+                                peer?.setLocalDescription(object : BaseSdpObserver() {
+                                    override fun onSetSuccess() {
+                                        send(JSONObject().put("type", "answer").put("sdp", answer.description))
+                                    }
+                                    override fun onSetFailure(error: String) { fail("No se pudo responder: $error") }
+                                }, answer)
+                            }
+                            override fun onCreateFailure(error: String) { fail("No se pudo crear la respuesta: $error") }
+                        }, MediaConstraints())
+                    }
+                    override fun onSetFailure(error: String) { fail("Oferta inválida: $error") }
+                }, description)
+            }
+            "answer" -> {
+                if (!broadcaster) return
+                val description = SessionDescription(SessionDescription.Type.ANSWER, message.getString("sdp"))
+                peer?.setRemoteDescription(object : BaseSdpObserver() {
+                    override fun onSetSuccess() {
+                        remoteDescriptionSet = true
+                        drainCandidates()
+                    }
+                    override fun onSetFailure(error: String) { fail("Respuesta inválida: $error") }
+                }, description)
+            }
+            "ice" -> {
+                val candidate = IceCandidate(
+                    message.optString("mid"),
+                    message.optInt("line"),
+                    message.optString("sdp")
+                )
+                if (remoteDescriptionSet) peer?.addIceCandidate(candidate)
+                else pendingCandidates.add(candidate)
+            }
+        }
+    }
+
+    private fun drainCandidates() {
+        while (true) {
+            val candidate = pendingCandidates.poll() ?: break
+            peer?.addIceCandidate(candidate)
+        }
+    }
+
+    private fun send(message: JSONObject) {
+        if (closed) return
+        executor.execute {
+            try {
+                synchronized(writeLock) {
+                    val writer = PrintWriter(socket.getOutputStream(), true, Charsets.UTF_8)
+                    writer.println(message.toString())
+                    if (writer.checkError()) throw IllegalStateException("No se pudo enviar señalización.")
+                }
+            } catch (error: Exception) {
+                fail("No se pudo enviar señalización: ${error.message ?: "error"}")
+            }
+        }
+    }
+
+    private fun fail(message: String) {
+        main.post { onError?.invoke(message) }
+        close()
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        executor.execute {
+            try { capturer?.stopCapture() } catch (_: Exception) {}
+            try { capturer?.dispose() } catch (_: Exception) {}
+            try { surfaceHelper?.dispose() } catch (_: Exception) {}
+            try { peer?.close() } catch (_: Exception) {}
+            try { peer?.dispose() } catch (_: Exception) {}
+            try { localTrack?.dispose() } catch (_: Exception) {}
+            try { videoSource?.dispose() } catch (_: Exception) {}
+            try { factory?.dispose() } catch (_: Exception) {}
+            try { renderer?.release() } catch (_: Exception) {}
+            try { egl?.release() } catch (_: Exception) {}
+            SessionSocket.close()
+            executor.shutdown()
+        }
+    }
+
+    private abstract class BaseSdpObserver : SdpObserver {
+        override fun onCreateSuccess(description: SessionDescription) {}
+        override fun onSetSuccess() {}
+        override fun onCreateFailure(error: String) {}
+        override fun onSetFailure(error: String) {}
+    }
+
+    companion object {
+        fun broadcaster(context: Context, permissionData: Intent): WebRtcScreenSession {
+            val socket = SessionSocket.get() ?: error("No existe una sesión aprobada.")
+            return WebRtcScreenSession(context.applicationContext, socket, true, permissionData, null)
+        }
+        fun viewer(context: Context, renderer: SurfaceViewRenderer): WebRtcScreenSession {
+            val socket = SessionSocket.get() ?: error("No existe una sesión aprobada.")
+            return WebRtcScreenSession(context.applicationContext, socket, false, null, renderer)
+        }
+    }
+}
