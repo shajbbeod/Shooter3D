@@ -22,6 +22,7 @@ import org.webrtc.VideoTrack
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.PrintWriter
+import java.io.OutputStreamWriter
 import java.net.Socket
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
@@ -102,14 +103,14 @@ class WebRtcScreenSession private constructor(
                     .put("mid", candidate.sdpMid)
                     .put("line", candidate.sdpMLineIndex))
             }
-            override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) {}
+            override fun onIceCandidatesRemoved(candidates: Array<IceCandidate>) {}
             override fun onAddStream(stream: org.webrtc.MediaStream) {
                 stream.videoTracks.firstOrNull()?.let { attachRemoteTrack(it) }
             }
             override fun onRemoveStream(stream: org.webrtc.MediaStream) {}
             override fun onDataChannel(channel: org.webrtc.DataChannel) {}
             override fun onRenegotiationNeeded() {}
-            override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<out org.webrtc.MediaStream>) {
+            override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<org.webrtc.MediaStream>) {
                 (receiver.track() as? VideoTrack)?.let { attachRemoteTrack(it) }
             }
             override fun onTrack(transceiver: org.webrtc.RtpTransceiver) {
@@ -226,7 +227,7 @@ class WebRtcScreenSession private constructor(
         executor.execute {
             try {
                 synchronized(writeLock) {
-                    val writer = PrintWriter(socket.getOutputStream(), true, Charsets.UTF_8)
+                    val writer = PrintWriter(OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8), true)
                     writer.println(message.toString())
                     if (writer.checkError()) throw IllegalStateException("No se pudo enviar señalización.")
                 }
