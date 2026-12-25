@@ -25,7 +25,9 @@ import java.io.PrintWriter
 import java.io.OutputStreamWriter
 import java.net.Socket
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Peer-to-peer screen video. WebRTC transports media using DTLS-SRTP encryption;
@@ -80,9 +82,11 @@ class WebRtcScreenSession private constructor(
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglContext, true, true))
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglContext))
             .createPeerConnectionFactory()
-        renderer?.init(eglContext, null)
-        renderer?.setEnableHardwareScaler(true)
-        renderer?.setMirror(false)
+        runOnMainThreadBlocking {
+            renderer?.init(eglContext, null)
+            renderer?.setEnableHardwareScaler(true)
+            renderer?.setMirror(false)
+        }
     }
 
     private fun createPeer() {
@@ -237,6 +241,22 @@ class WebRtcScreenSession private constructor(
         }
     }
 
+    /** SurfaceViewRenderer requires initialization and release on Android's main thread. */
+    private fun runOnMainThreadBlocking(action: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action()
+            return
+        }
+        val latch = CountDownLatch(1)
+        val failure = AtomicReference<Throwable?>(null)
+        main.post {
+            try { action() } catch (error: Throwable) { failure.set(error) }
+            finally { latch.countDown() }
+        }
+        latch.await()
+        failure.get()?.let { throw IllegalStateException("Falló una operación del visor en el hilo principal.", it) }
+    }
+
     private fun fail(message: String) {
         main.post { onError?.invoke(message) }
         close()
@@ -254,7 +274,7 @@ class WebRtcScreenSession private constructor(
             try { localTrack?.dispose() } catch (_: Exception) {}
             try { videoSource?.dispose() } catch (_: Exception) {}
             try { factory?.dispose() } catch (_: Exception) {}
-            try { renderer?.release() } catch (_: Exception) {}
+            try { runOnMainThreadBlocking { renderer?.release() } } catch (_: Exception) {}
             try { egl?.release() } catch (_: Exception) {}
             SessionSocket.close()
             executor.shutdown()

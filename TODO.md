@@ -17,7 +17,9 @@
 
 ## Validación y entrega
 
-- [x] Añadir control manual «Desconectar» en el visor y reutilizar la animación de cierre.\n- [ ] Probar captura MediaProjection, transmisión WebRTC, desconexión manual/automática y detención desde la notificación en dispositivos físicos.
+- [x] Añadir control manual «Desconectar» en el visor y reutilizar la animación de cierre.
+- [x] Ejecutar la inicialización y liberación de `SurfaceViewRenderer` en el hilo principal de Android para evitar `Not on main thread!`.
+- [ ] Probar captura MediaProjection, transmisión WebRTC, desconexión manual/automática y detención desde la notificación en dispositivos físicos.
 - [ ] Verificar Android 8–15 y documentar compatibilidad.
 - [ ] Preparar APK de depuración después de las pruebas físicas.
 
