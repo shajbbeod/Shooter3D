@@ -24,3 +24,6 @@
 - [ ] Preparar APK de depuración después de las pruebas físicas.
 
 > Una tarea solo se marca como terminada cuando existe implementación y una validación apropiada. La compilación CI no sustituye las pruebas entre dispositivos.
+
+- [x] Iniciar automáticamente el permiso de captura Android después de aceptar el emparejamiento.
+- [ ] Validar emparejamiento, permiso de captura y vídeo en dos teléfonos físicos.

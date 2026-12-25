@@ -245,7 +245,13 @@ private fun ShareSetupPage(accent: Color, pairing: LocalPairingManager, onStartC
             override fun onPeerFound(peer: LocalPairingManager.Peer) {}
             override fun onPeerLost(serviceName: String) {}
             override fun onPairRequest(peer: LocalPairingManager.Peer) { pendingPeer = peer }
-            override fun onPairResult(success: Boolean, message: String) { status = message; pendingPeer = null }
+            override fun onPairResult(success: Boolean, message: String) {
+                pendingPeer = null
+                status = if (success) {
+                    "Teléfono enlazado. Autoriza ahora la ventana de Android para comenzar a compartir."
+                } else message
+                if (success) onStartCapture()
+            }
             override fun onError(message: String) { status = message }
         }
     }
@@ -280,11 +286,7 @@ private fun ShareSetupPage(accent: Color, pairing: LocalPairingManager, onStartC
         Spacer(Modifier.height(12.dp))
         Text(status, color = Color(0xFFB7CDE2), fontSize = 12.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(14.dp))
-        Text("La captura requiere autorización de Android. La transmisión inicial usa WebRTC y aún necesita pruebas entre dos teléfonos.", color = Color(0xFFFFD27A), fontSize = 12.sp, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(10.dp))
-        Button(onClick = onStartCapture, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = accent)) {
-            Text("Autorizar captura de pantalla", color = Color.White)
-        }
+        Text("Primero acepta la solicitud del otro teléfono. Después Android mostrará el permiso de captura; al autorizarlo comenzará la transmisión.", color = Color(0xFFFFD27A), fontSize = 12.sp, textAlign = TextAlign.Center)
         TextButton(onClick = onBack) { Text("Volver", color = accent) }
     }
     pendingPeer?.let { peer ->
