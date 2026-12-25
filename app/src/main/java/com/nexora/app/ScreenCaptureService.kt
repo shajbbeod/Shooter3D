@@ -41,6 +41,15 @@ class ScreenCaptureService : Service() {
         try {
             session = WebRtcScreenSession.broadcaster(this, resultData).also { active ->
                 active.onError = { stopCapture() }
+                active.onStatus = { status ->
+                    val message = when {
+                        status.contains("CONNECTED") || status.contains("COMPLETED") -> "Conexión establecida. Compartiendo pantalla en directo."
+                        status.contains("FAILED") -> "No se pudo establecer el vídeo. Comprueba la Wi-Fi."
+                        else -> "Preparando transmisión: " + status
+                    }
+                    getSystemService(NotificationManager::class.java)
+                        .notify(NOTIFICATION_ID, buildNotification(message))
+                }
                 active.start()
             }
         } catch (_: Exception) {
@@ -49,7 +58,7 @@ class ScreenCaptureService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(statusText: String = "Esperando conexión de vídeo…"): Notification {
         val stopIntent = Intent(this, ScreenCaptureService::class.java).setAction(ACTION_STOP)
         val stopPending = PendingIntent.getService(
             this, 1, stopIntent,
@@ -64,7 +73,7 @@ class ScreenCaptureService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("NEXORA está compartiendo")
-            .setContentText("Vídeo cifrado activo. Pulsa Detener para finalizar.")
+            .setContentText(statusText)
             .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Detener", stopPending).build())
