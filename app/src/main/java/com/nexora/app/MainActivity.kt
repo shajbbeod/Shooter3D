@@ -280,7 +280,7 @@ private fun ShareSetupPage(accent: Color, pairing: LocalPairingManager, onStartC
         Spacer(Modifier.height(12.dp))
         Text(status, color = Color(0xFFB7CDE2), fontSize = 12.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(14.dp))
-        Text("La captura de Android se autoriza por separado. La transmisión de vídeo todavía no está integrada.", color = Color(0xFFFFD27A), fontSize = 12.sp, textAlign = TextAlign.Center)
+        Text("La captura requiere autorización de Android. La transmisión inicial usa WebRTC y aún necesita pruebas entre dos teléfonos.", color = Color(0xFFFFD27A), fontSize = 12.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(10.dp))
         Button(onClick = onStartCapture, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = accent)) {
             Text("Autorizar captura de pantalla", color = Color.White)

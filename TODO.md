@@ -17,7 +17,7 @@
 
 ## Validación y entrega
 
-- [ ] Probar captura MediaProjection, transmisión WebRTC y detención desde la notificación en dispositivos físicos.
+- [ ] Probar captura MediaProjection, transmisión WebRTC, animación de desconexión y detención desde la notificación en dispositivos físicos.
 - [ ] Verificar Android 8–15 y documentar compatibilidad.
 - [ ] Preparar APK de depuración después de las pruebas físicas.
 
