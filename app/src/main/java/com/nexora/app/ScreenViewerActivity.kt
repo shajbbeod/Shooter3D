@@ -16,6 +16,7 @@ import org.webrtc.SurfaceViewRenderer
 class ScreenViewerActivity : Activity() {
     private var session: WebRtcScreenSession? = null
     private lateinit var disconnectOverlay: TextView
+    private lateinit var connectionStatus: TextView
     private val mainHandler = Handler(Looper.getMainLooper())
     private var disconnecting = false
 
@@ -33,6 +34,20 @@ class ScreenViewerActivity : Activity() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             ))
         }
+
+        connectionStatus = TextView(this).apply {
+            text = "Iniciando conexión…"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(28, 18, 28, 18)
+            setBackgroundColor(Color.rgb(12, 38, 62))
+            gravity = Gravity.CENTER
+        }
+        root.addView(connectionStatus, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP
+        ))
 
         val disconnectButton = TextView(this).apply {
             text = "Desconectar"
@@ -79,6 +94,12 @@ class ScreenViewerActivity : Activity() {
         try {
             session = WebRtcScreenSession.viewer(this, renderer).also { active ->
                 active.onError = { message -> runOnUiThread { showDisconnectAnimation(message) } }
+                active.onStatus = { message -> runOnUiThread {
+                    if (!disconnecting) connectionStatus.text = message
+                } }
+                active.onFirstFrame = { runOnUiThread {
+                    if (!disconnecting) connectionStatus.text = "EN DIRECTO · Pantalla recibida"
+                } }
                 active.start()
             }
         } catch (error: Exception) {
