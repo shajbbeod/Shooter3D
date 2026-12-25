@@ -243,6 +243,7 @@ private fun ShareSetupPage(accent: Color, pairing: LocalPairingManager, onStartC
     val listener = remember(pairing) {
         object : LocalPairingManager.Listener {
             override fun onPeerFound(peer: LocalPairingManager.Peer) {}
+            override fun onPeerLost(serviceName: String) {}
             override fun onPairRequest(peer: LocalPairingManager.Peer) { pendingPeer = peer }
             override fun onPairResult(success: Boolean, message: String) { status = message; pendingPeer = null }
             override fun onError(message: String) { status = message }
@@ -312,6 +313,10 @@ private fun ReceiveSetupPage(accent: Color, pairing: LocalPairingManager, onBack
         object : LocalPairingManager.Listener {
             override fun onPeerFound(peer: LocalPairingManager.Peer) {
                 if (peers.none { it.host == peer.host && it.port == peer.port }) peers.add(peer)
+            }
+            override fun onPeerLost(serviceName: String) {
+                removeDiscoveredPeer(peers, serviceName)
+                if (selected?.name == serviceName) selected = null
             }
             override fun onPairRequest(peer: LocalPairingManager.Peer) {}
             override fun onPairResult(success: Boolean, message: String) {

@@ -27,6 +27,7 @@ class LocalPairingManager(context: Context) {
 
     interface Listener {
         fun onPeerFound(peer: Peer)
+        fun onPeerLost(serviceName: String)
         fun onPairRequest(peer: Peer)
         fun onPairResult(success: Boolean, message: String)
         fun onError(message: String)
@@ -177,7 +178,9 @@ class LocalPairingManager(context: Context) {
             }
             override fun onStopDiscoveryFailed(type: String, errorCode: Int) { stopDiscovery() }
             override fun onDiscoveryStopped(type: String) {}
-            override fun onServiceLost(info: NsdServiceInfo) {}
+            override fun onServiceLost(info: NsdServiceInfo) {
+                post { listener.onPeerLost(info.serviceName) }
+            }
             override fun onServiceFound(info: NsdServiceInfo) {
                 if (info.serviceType != SERVICE_TYPE) return
                 nsd.resolveService(info, object : NsdManager.ResolveListener {

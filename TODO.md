@@ -1,0 +1,23 @@
+# TODO — NEXORA
+
+## Descubrimiento local
+
+- [x] Anunciar el emisor mediante Android NSD y mostrar un PIN temporal.
+- [x] Buscar dispositivos NEXORA en la misma red Wi-Fi.
+- [x] Solicitar emparejamiento mediante PIN de seis dígitos y requerir aceptación explícita.
+- [x] Retirar de la lista los dispositivos cuando NSD informa que su servicio desapareció.
+- [ ] Probar descubrimiento y desaparición de dispositivos en dos teléfonos Android y diferentes routers.
+- [ ] Añadir emparejamiento por QR.
+
+## Transmisión
+
+- [ ] Completar y probar el transporte de vídeo en tiempo real entre ambos teléfonos.
+- [ ] Añadir controles de calidad y audio opcional.
+
+## Validación y entrega
+
+- [ ] Probar captura MediaProjection y detención desde la notificación en dispositivos físicos.
+- [ ] Verificar Android 8–15 y documentar compatibilidad.
+- [ ] Preparar APK de depuración después de las pruebas físicas.
+
+> Una tarea solo se marca como terminada cuando existe implementación y una validación apropiada. La compilación CI no sustituye las pruebas entre dispositivos.

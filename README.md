@@ -2,7 +2,7 @@
 
 Aplicación Android para compartir de forma **visible y autorizada** la pantalla de un teléfono con otro dispositivo Android cercano.
 
-> Estado: captura local autorizada y núcleo inicial de descubrimiento/emparejamiento Wi-Fi añadidos. La interfaz ya permite activar el teléfono emisor, mostrar un PIN temporal, buscar otros NEXORA en la misma Wi-Fi, introducir el PIN y aceptar/rechazar solicitudes. Aún no hay transmisión de vídeo entre teléfonos. La captura y el emparejamiento requieren pruebas en dispositivos físicos.
+> Estado: captura local autorizada y núcleo inicial de descubrimiento/emparejamiento Wi-Fi añadidos. La interfaz ya permite activar el teléfono emisor, mostrar un PIN temporal, buscar otros NEXORA en la misma Wi-Fi, introducir el PIN y aceptar/rechazar solicitudes. La lista también elimina los dispositivos cuando Android NSD informa que dejaron de anunciarse. Aún no hay transmisión de vídeo entre teléfonos. La captura y el emparejamiento requieren pruebas en dispositivos físicos.
 
 ## Decisiones de producto
 
@@ -30,7 +30,7 @@ Aplicación Android para compartir de forma **visible y autorizada** la pantalla
 
 1. Base Android, identidad visual, navegación y preferencias locales.
 2. Consentimiento MediaProjection y servicio de captura visible con opción de detener (implementación inicial; pendiente de prueba en dispositivo).
-3. Integración inicial en la interfaz: anunciar el teléfono emisor por DNS-SD/mDNS, buscar dispositivos, introducir PIN de seis dígitos y aceptar/rechazar solicitudes. Pendiente de compilación y pruebas físicas; QR y transmisión de vídeo siguen pendientes.
+3. Integración inicial en la interfaz: anunciar el teléfono emisor por DNS-SD/mDNS, buscar dispositivos, introducir PIN de seis dígitos y aceptar/rechazar solicitudes. La compilación Android y las pruebas unitarias se ejecutan en GitHub Actions; la compatibilidad de descubrimiento aún requiere pruebas físicas. QR y transmisión de vídeo siguen pendientes.
 4. Transporte de vídeo local, adaptación de calidad y audio opcional.
 5. Historial, ajustes, accesibilidad, pruebas y APK de depuración.
 
