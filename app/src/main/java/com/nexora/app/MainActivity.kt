@@ -320,8 +320,11 @@ private fun ReceiveSetupPage(accent: Color, pairing: LocalPairingManager, onBack
             }
             override fun onPairRequest(peer: LocalPairingManager.Peer) {}
             override fun onPairResult(success: Boolean, message: String) {
-                status = message
-                if (success) context.startActivity(Intent(context, ScreenViewerActivity::class.java))
+                status = if (success) "Emparejamiento confirmado. En el teléfono emisor, autoriza la captura para iniciar el vídeo." else message
+                if (success) {
+                    pairing.stopDiscovery()
+                    context.startActivity(Intent(context, ScreenViewerActivity::class.java))
+                }
             }
             override fun onError(message: String) { status = message }
         }
@@ -370,7 +373,7 @@ private fun ReceiveSetupPage(accent: Color, pairing: LocalPairingManager, onBack
         Spacer(Modifier.height(12.dp))
         Text(status, color = Color(0xFFB7CDE2), fontSize = 12.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
-        Text("Esta fase confirma el emparejamiento local. Todavía no muestra el vídeo del otro teléfono.", color = Color(0xFFFFD27A), fontSize = 12.sp)
+        Text("Al emparejarse, se abre el visor. El emisor debe autorizar la captura para comenzar la transmisión.", color = Color(0xFFFFD27A), fontSize = 12.sp)
         TextButton(onClick = { pairing.stopDiscovery(); onBack() }) { Text("Volver", color = accent) }
     }
 }
