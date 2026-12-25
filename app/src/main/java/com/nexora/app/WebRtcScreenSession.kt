@@ -19,6 +19,8 @@ import org.webrtc.SurfaceViewRenderer
 import org.webrtc.SurfaceTextureHelper
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
+import org.webrtc.VideoSink
+import org.webrtc.VideoFrame
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.PrintWriter
@@ -47,8 +49,11 @@ class WebRtcScreenSession private constructor(
         }
     }
     private val executor = Executors.newCachedThreadPool()
+    private val writerExecutor = Executors.newSingleThreadExecutor()
     private val writeLock = Any()
     private val pendingCandidates = ConcurrentLinkedQueue<IceCandidate>()
+    private val firstFrame = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var remoteSink: VideoSink? = null
     @Volatile private var remoteDescriptionSet = false
     @Volatile private var closed = false
     private var egl: EglBase? = null
@@ -67,6 +72,7 @@ class WebRtcScreenSession private constructor(
                 createPeer()
                 startSignalingReader()
                 if (broadcaster) startCaptureAndOffer()
+                else main.post { onStatus?.invoke("Conectado al teléfono. Esperando oferta de vídeo…") }
             } catch (error: Exception) {
                 main.post { onError?.invoke(error.message ?: "No se pudo iniciar el vídeo.") }
                 close()
@@ -75,6 +81,8 @@ class WebRtcScreenSession private constructor(
     }
 
     @Volatile var onError: ((String) -> Unit)? = null
+    @Volatile var onStatus: ((String) -> Unit)? = null
+    @Volatile var onFirstFrame: (() -> Unit)? = null
 
     private fun initializeFactory() {
         egl = EglBase.create()
@@ -102,8 +110,11 @@ class WebRtcScreenSession private constructor(
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
         peer = factory?.createPeerConnection(config, object : PeerConnection.Observer {
-            override fun onSignalingChange(state: PeerConnection.SignalingState) {}
+            override fun onSignalingChange(state: PeerConnection.SignalingState) {
+                main.post { onStatus?.invoke("Señalización: " + state.name) }
+            }
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
+                main.post { onStatus?.invoke("Red de vídeo: " + state.name) }
                 when (state) {
                     PeerConnection.IceConnectionState.CONNECTED,
                     PeerConnection.IceConnectionState.COMPLETED -> main.removeCallbacks(disconnectCheck)
@@ -141,7 +152,19 @@ class WebRtcScreenSession private constructor(
     }
 
     private fun attachRemoteTrack(track: VideoTrack) {
-        renderer?.let { view -> main.post { track.addSink(view) } }
+        main.post { onStatus?.invoke("Pista de vídeo recibida; esperando imagen…") }
+        renderer?.let { view ->
+            val sink = object : VideoSink {
+                override fun onFrame(frame: VideoFrame) {
+                    if (firstFrame.compareAndSet(false, true)) {
+                        main.post { onFirstFrame?.invoke() }
+                    }
+                    view.onFrame(frame)
+                }
+            }
+            remoteSink = sink
+            main.post { track.addSink(sink) }
+        }
     }
 
     private fun startCaptureAndOffer() {
@@ -175,6 +198,7 @@ class WebRtcScreenSession private constructor(
     }
 
     private fun startSignalingReader() {
+        main.post { onStatus?.invoke("Esperando señal del teléfono emisor…") }
         executor.execute {
             try {
                 val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
@@ -245,7 +269,7 @@ class WebRtcScreenSession private constructor(
 
     private fun send(message: JSONObject) {
         if (closed) return
-        executor.execute {
+        writerExecutor.execute {
             try {
                 synchronized(writeLock) {
                     val writer = PrintWriter(OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8), true)
@@ -295,6 +319,7 @@ class WebRtcScreenSession private constructor(
             try { runOnMainThreadBlocking { renderer?.release() } } catch (_: Exception) {}
             try { egl?.release() } catch (_: Exception) {}
             SessionSocket.close()
+            writerExecutor.shutdown()
             executor.shutdown()
         }
     }
