@@ -41,6 +41,11 @@ class WebRtcScreenSession private constructor(
     private val renderer: SurfaceViewRenderer?
 ) {
     private val main = Handler(Looper.getMainLooper())
+    private val disconnectCheck = Runnable {
+        if (!closed && peer?.iceConnectionState() == PeerConnection.IceConnectionState.DISCONNECTED) {
+            fail("La conexión de vídeo permaneció desconectada. Comprueba que ambos teléfonos sigan en la misma Wi-Fi.")
+        }
+    }
     private val executor = Executors.newCachedThreadPool()
     private val writeLock = Any()
     private val pendingCandidates = ConcurrentLinkedQueue<IceCandidate>()
@@ -90,13 +95,25 @@ class WebRtcScreenSession private constructor(
     }
 
     private fun createPeer() {
-        val config = PeerConnection.RTCConfiguration(emptyList())
+        val iceServers = listOf(
+            PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
+        )
+        val config = PeerConnection.RTCConfiguration(iceServers).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+        }
         peer = factory?.createPeerConnection(config, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState) {}
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
-                if (state == PeerConnection.IceConnectionState.FAILED ||
-                    state == PeerConnection.IceConnectionState.DISCONNECTED) {
-                    main.post { onError?.invoke("La conexión de vídeo se interrumpió.") }
+                when (state) {
+                    PeerConnection.IceConnectionState.CONNECTED,
+                    PeerConnection.IceConnectionState.COMPLETED -> main.removeCallbacks(disconnectCheck)
+                    PeerConnection.IceConnectionState.DISCONNECTED -> {
+                        main.removeCallbacks(disconnectCheck)
+                        main.postDelayed(disconnectCheck, 8000L)
+                    }
+                    PeerConnection.IceConnectionState.FAILED ->
+                        main.post { fail("No se pudo establecer la conexión de vídeo. Comprueba la red Wi-Fi.") }
+                    else -> Unit
                 }
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) {}
@@ -265,6 +282,7 @@ class WebRtcScreenSession private constructor(
     fun close() {
         if (closed) return
         closed = true
+        main.removeCallbacks(disconnectCheck)
         executor.execute {
             try { capturer?.stopCapture() } catch (_: Exception) {}
             try { capturer?.dispose() } catch (_: Exception) {}

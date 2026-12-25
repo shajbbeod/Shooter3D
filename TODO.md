@@ -27,3 +27,6 @@
 
 - [x] Iniciar automáticamente el permiso de captura Android después de aceptar el emparejamiento.
 - [ ] Validar emparejamiento, permiso de captura y vídeo en dos teléfonos físicos.
+
+- [x] Configurar servidor STUN para ayudar a negociar rutas ICE y tolerar estados DISCONNECTED transitorios.
+- [ ] Verificar negociación ICE, recepción de pista de vídeo y visualización continua en dos teléfonos reales.
