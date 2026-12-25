@@ -2,6 +2,7 @@ package com.nexora.app
 
 import android.app.Activity
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -32,6 +33,31 @@ class ScreenViewerActivity : Activity() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             ))
         }
+
+        val disconnectButton = TextView(this).apply {
+            text = "Desconectar"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(44, 24, 44, 24)
+            setBackgroundColor(Color.rgb(20, 92, 150))
+            contentDescription = "Desconectar de la pantalla compartida"
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                showDisconnectAnimation("Has cerrado la visualización.")
+            }
+        }
+        val buttonParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply {
+            bottomMargin = 48
+        }
+        root.addView(disconnectButton, buttonParams)
+
         disconnectOverlay = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 19f

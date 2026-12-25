@@ -11,7 +11,7 @@ Aplicación Android para compartir de forma **visible y autorizada** la pantalla
 - Dos acciones principales: **Compartir mi pantalla** y **Ver otra pantalla**.
 - Conexión local/cercana; no se contempla acceso remoto por Internet en esta primera versión.
 - Emparejamiento previsto mediante QR y PIN.
-- Solo visualización, sin control remoto del teléfono.
+- Solo visualización, sin control remoto del teléfono. El visor incluye un control manual «Desconectar» y una animación de cierre.
 - Toda sesión requiere aceptación explícita en el dispositivo emisor y el consentimiento del permiso de captura de Android.
 - La captura se ejecuta en un servicio de primer plano de tipo `mediaProjection`, con notificación persistente y acción para detener.
 - Indicador visible y notificación del sistema mientras se comparte.
