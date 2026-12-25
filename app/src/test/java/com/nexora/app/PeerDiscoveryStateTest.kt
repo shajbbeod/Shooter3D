@@ -20,6 +20,14 @@ class PeerDiscoveryStateTest {
     }
 
     @Test
+    fun ignoresResolveResultAfterServiceHasDisappeared() {
+        val activeServices = mutableSetOf("NEXORA-B")
+
+        assertFalse(shouldPublishResolvedService(activeServices, "NEXORA-A"))
+        assertTrue(shouldPublishResolvedService(activeServices, "NEXORA-B"))
+    }
+
+    @Test
     fun returnsFalseWhenLostServiceIsNotInList() {
         val peers = mutableListOf(LocalPairingManager.Peer("NEXORA-B", "192.168.1.3", 41001))
 

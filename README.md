@@ -2,7 +2,7 @@
 
 Aplicación Android para compartir de forma **visible y autorizada** la pantalla de un teléfono con otro dispositivo Android cercano.
 
-> Estado: captura local autorizada y núcleo inicial de descubrimiento/emparejamiento Wi-Fi añadidos. La interfaz ya permite activar el teléfono emisor, mostrar un PIN temporal, buscar otros NEXORA en la misma Wi-Fi, introducir el PIN y aceptar/rechazar solicitudes. La lista también elimina los dispositivos cuando Android NSD informa que dejaron de anunciarse. Aún no hay transmisión de vídeo entre teléfonos. La captura y el emparejamiento requieren pruebas en dispositivos físicos.
+> Estado: captura local autorizada y núcleo inicial de descubrimiento/emparejamiento Wi-Fi añadidos. La interfaz ya permite activar el teléfono emisor, mostrar un PIN temporal, buscar otros NEXORA en la misma Wi-Fi, introducir el PIN y aceptar/rechazar solicitudes. La lista también elimina los dispositivos cuando Android NSD informa que dejaron de anunciarse y descarta resultados de resolución tardíos para evitar que reaparezcan. Aún no hay transmisión de vídeo entre teléfonos. La captura y el emparejamiento requieren pruebas en dispositivos físicos.
 
 ## Decisiones de producto
 

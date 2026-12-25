@@ -170,6 +170,7 @@ class LocalPairingManager(context: Context) {
             }
         } catch (_: Exception) {}
 
+        val activeServiceNames = java.util.Collections.synchronizedSet(mutableSetOf<String>())
         val found = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(type: String) {}
             override fun onStartDiscoveryFailed(type: String, errorCode: Int) {
@@ -179,15 +180,19 @@ class LocalPairingManager(context: Context) {
             override fun onStopDiscoveryFailed(type: String, errorCode: Int) { stopDiscovery() }
             override fun onDiscoveryStopped(type: String) {}
             override fun onServiceLost(info: NsdServiceInfo) {
+                activeServiceNames.remove(info.serviceName)
                 post { listener.onPeerLost(info.serviceName) }
             }
             override fun onServiceFound(info: NsdServiceInfo) {
                 if (info.serviceType != SERVICE_TYPE) return
+                activeServiceNames.add(info.serviceName)
                 nsd.resolveService(info, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {}
                     override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
                         val host = serviceInfo.host?.hostAddress ?: return
-                        post { listener.onPeerFound(Peer(serviceInfo.serviceName, host, serviceInfo.port)) }
+                        if (shouldPublishResolvedService(activeServiceNames, serviceInfo.serviceName)) {
+                            post { listener.onPeerFound(Peer(serviceInfo.serviceName, host, serviceInfo.port)) }
+                        }
                     }
                 })
             }

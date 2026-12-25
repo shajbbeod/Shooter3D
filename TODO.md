@@ -6,6 +6,7 @@
 - [x] Buscar dispositivos NEXORA en la misma red Wi-Fi.
 - [x] Solicitar emparejamiento mediante PIN de seis dígitos y requerir aceptación explícita.
 - [x] Retirar de la lista los dispositivos cuando NSD informa que su servicio desapareció.
+- [x] Ignorar resultados de resolución NSD que llegan después de perder el servicio (con prueba unitaria).
 - [ ] Probar descubrimiento y desaparición de dispositivos en dos teléfonos Android y diferentes routers.
 - [ ] Añadir emparejamiento por QR.
 
