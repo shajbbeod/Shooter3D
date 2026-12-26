@@ -15,6 +15,8 @@ class ScreenCaptureService : Service() {
     private var session: WebRtcScreenSession? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_AUDIO_ENABLED) { session?.setAudioEnabled(intent.getBooleanExtra(EXTRA_AUDIO_ENABLED, true)); return START_NOT_STICKY }
+        if (intent?.action == ACTION_AUDIO_VOLUME) { session?.setAudioVolume(intent.getFloatExtra(EXTRA_AUDIO_VOLUME, 0.8f)); return START_NOT_STICKY }
         if (intent?.action == ACTION_STOP) {
             stopCapture()
             return START_NOT_STICKY
@@ -107,6 +109,10 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
         const val ACTION_STOP = "com.nexora.app.STOP_CAPTURE"
+        const val ACTION_AUDIO_ENABLED = "com.nexora.app.AUDIO_ENABLED"
+        const val ACTION_AUDIO_VOLUME = "com.nexora.app.AUDIO_VOLUME"
+        const val EXTRA_AUDIO_ENABLED = "audio_enabled"
+        const val EXTRA_AUDIO_VOLUME = "audio_volume"
         private const val CHANNEL_ID = "nexora_screen_share"
         private const val NOTIFICATION_ID = 4201
     }

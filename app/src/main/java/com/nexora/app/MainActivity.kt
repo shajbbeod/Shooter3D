@@ -66,11 +66,19 @@ class MainActivity : ComponentActivity() {
         val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) launchCapture()
         }
+        val audioPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else launchCapture()
+            }
+        }
         setContent {
             NexoraApp(onStartCapture = {
-                if (Build.VERSION.SDK_INT >= 33 &&
-                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                ) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                if (Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                    audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                else if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else launchCapture()
             })
         }
@@ -132,6 +140,14 @@ private fun NexoraShell(accent: Color, accentIndex: Int, onAccentChange: (Int) -
                     onStop = {
                         context.startService(Intent(context, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_STOP))
                         page = Page.HOME
+                    },
+                    onAudioEnabled = { enabled ->
+                        context.startService(Intent(context, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_AUDIO_ENABLED)
+                            .putExtra(ScreenCaptureService.EXTRA_AUDIO_ENABLED, enabled))
+                    },
+                    onVolumeChange = { volume ->
+                        context.startService(Intent(context, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_AUDIO_VOLUME)
+                            .putExtra(ScreenCaptureService.EXTRA_AUDIO_VOLUME, volume))
                     }
                 )
             }

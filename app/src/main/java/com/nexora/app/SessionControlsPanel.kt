@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun SessionControlsPanel(onStop: () -> Unit) {
+fun SessionControlsPanel(onStop: () -> Unit, onAudioEnabled: (Boolean) -> Unit, onVolumeChange: (Float) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     var audioEnabled by remember { mutableStateOf(true) }
     var volume by remember { mutableFloatStateOf(0.8f) }
@@ -61,13 +61,13 @@ fun SessionControlsPanel(onStop: () -> Unit) {
                                 Text("Audio", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                                 Text("Sonido del emisor (A)", color = Color(0xFFB9C2E5), fontSize = 13.sp)
                             }
-                            Switch(checked = audioEnabled, onCheckedChange = { audioEnabled = it })
+                            Switch(checked = audioEnabled, onCheckedChange = { audioEnabled = it; onAudioEnabled(it) })
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.VolumeUp, null, tint = Color.White)
                             Slider(
                                 value = volume,
-                                onValueChange = { volume = it },
+                                onValueChange = { volume = it; onVolumeChange(it) },
                                 enabled = audioEnabled,
                                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                                 colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = violet)
