@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.content.res.Configuration
+import android.view.OrientationEventListener
 import org.json.JSONObject
 import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
@@ -63,6 +65,8 @@ class WebRtcScreenSession private constructor(
     private var surfaceHelper: SurfaceTextureHelper? = null
     private var videoSource: VideoSource? = null
     private var localTrack: VideoTrack? = null
+    private var orientationListener: OrientationEventListener? = null
+    @Volatile private var lastLandscape: Boolean? = null
 
     fun start() {
         executor.execute {
@@ -83,6 +87,7 @@ class WebRtcScreenSession private constructor(
     @Volatile var onError: ((String) -> Unit)? = null
     @Volatile var onStatus: ((String) -> Unit)? = null
     @Volatile var onFirstFrame: (() -> Unit)? = null
+    @Volatile var onRemoteOrientation: ((Boolean) -> Unit)? = null
 
     private fun initializeFactory() {
         egl = EglBase.create()
@@ -179,7 +184,24 @@ class WebRtcScreenSession private constructor(
             }
         })
         capturer!!.initialize(surfaceHelper, context, source.capturerObserver)
-        capturer!!.startCapture(1280, 720, 30)
+        val initialLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        lastLandscape = initialLandscape
+        val initialWidth = if (initialLandscape) 854 else 480
+        val initialHeight = if (initialLandscape) 480 else 854
+        capturer!!.startCapture(initialWidth, initialHeight, 24)
+        send(JSONObject().put("type", "orientation").put("landscape", initialLandscape))
+        orientationListener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(degrees: Int) {
+                if (degrees == ORIENTATION_UNKNOWN) return
+                val landscape = degrees in 60..120 || degrees in 240..300
+                if (lastLandscape == landscape) return
+                lastLandscape = landscape
+                val width = if (landscape) 854 else 480
+                val height = if (landscape) 480 else 854
+                try { capturer?.changeCaptureFormat(width, height, 24) } catch (_: Exception) {}
+                send(JSONObject().put("type", "orientation").put("landscape", landscape))
+            }
+        }.also { it.enable() }
         localTrack = factory!!.createVideoTrack("NEXORA_SCREEN", source).also {
             it.setEnabled(true)
             peer!!.addTrack(it, listOf("NEXORA_STREAM"))
@@ -248,6 +270,12 @@ class WebRtcScreenSession private constructor(
                     override fun onSetFailure(error: String) { fail("Respuesta inválida: $error") }
                 }, description)
             }
+            "orientation" -> {
+                if (!broadcaster && message.has("landscape")) {
+                    val landscape = message.optBoolean("landscape")
+                    main.post { onRemoteOrientation?.invoke(landscape) }
+                }
+            }
             "ice" -> {
                 val candidate = IceCandidate(
                     message.optString("mid"),
@@ -307,6 +335,8 @@ class WebRtcScreenSession private constructor(
         if (closed) return
         closed = true
         main.removeCallbacks(disconnectCheck)
+        orientationListener?.disable()
+        orientationListener = null
         executor.execute {
             try { capturer?.stopCapture() } catch (_: Exception) {}
             try { capturer?.dispose() } catch (_: Exception) {}

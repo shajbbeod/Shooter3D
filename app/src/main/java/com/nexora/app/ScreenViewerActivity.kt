@@ -4,6 +4,8 @@ import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -100,6 +102,13 @@ class ScreenViewerActivity : Activity() {
                 active.onFirstFrame = { runOnUiThread {
                     if (!disconnecting) connectionStatus.text = "EN DIRECTO · Pantalla recibida"
                 } }
+                active.onRemoteOrientation = { landscape -> runOnUiThread {
+                    if (!disconnecting && !isFinishing) {
+                        val target = if (landscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                                     else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        if (requestedOrientation != target) requestedOrientation = target
+                    }
+                } }
                 active.start()
             }
         } catch (error: Exception) {
@@ -121,6 +130,10 @@ class ScreenViewerActivity : Activity() {
             .setDuration(420L)
             .withEndAction { mainHandler.postDelayed({ if (!isFinishing) finish() }, 650L) }
             .start()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
     }
 
     override fun onDestroy() {
