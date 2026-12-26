@@ -127,6 +127,14 @@ private fun NexoraShell(accent: Color, accentIndex: Int, onAccentChange: (Int) -
                 Spacer(Modifier.weight(1f))
                 Text("SESIÓN SIEMPRE VISIBLE Y AUTORIZADA", color = Color(0xFF6F91B2), fontSize = 9.sp, letterSpacing = 1.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
             }
+            if (page == Page.SHARE) {
+                SessionControlsPanel(
+                    onStop = {
+                        context.startService(Intent(context, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_STOP))
+                        page = Page.HOME
+                    }
+                )
+            }
             if (menuOpen) {
                 Column(
                     Modifier.align(Alignment.TopStart).padding(top = 58.dp, start = 12.dp)
