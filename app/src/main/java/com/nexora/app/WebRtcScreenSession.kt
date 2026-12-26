@@ -5,6 +5,14 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.content.res.Configuration
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioPlaybackCaptureConfiguration
+import android.media.AudioRecord
+import android.media.AudioTrack
+import android.os.Build
+import org.webrtc.DataChannel
+import java.nio.ByteBuffer
 import android.view.OrientationEventListener
 import org.json.JSONObject
 import org.webrtc.DefaultVideoDecoderFactory
@@ -66,6 +74,13 @@ class WebRtcScreenSession private constructor(
     private var videoSource: VideoSource? = null
     private var localTrack: VideoTrack? = null
     private var orientationListener: OrientationEventListener? = null
+    private var audioRecord: AudioRecord? = null
+    private var audioTrack: AudioTrack? = null
+    private var audioCaptureThread: Thread? = null
+    private var audioDataChannel: DataChannel? = null
+    private val audioPlaybackExecutor = Executors.newSingleThreadExecutor()
+    @Volatile private var audioEnabled = true
+    @Volatile private var audioVolume = 0.8f
     @Volatile private var lastLandscape: Boolean? = null
 
     fun start() {
@@ -145,7 +160,7 @@ class WebRtcScreenSession private constructor(
                 stream.videoTracks.firstOrNull()?.let { attachRemoteTrack(it) }
             }
             override fun onRemoveStream(stream: org.webrtc.MediaStream) {}
-            override fun onDataChannel(channel: org.webrtc.DataChannel) {}
+            override fun onDataChannel(channel: org.webrtc.DataChannel) { if (!broadcaster) attachAudioChannel(channel) }
             override fun onRenegotiationNeeded() {}
             override fun onAddTrack(receiver: org.webrtc.RtpReceiver, streams: Array<org.webrtc.MediaStream>) {
                 (receiver.track() as? VideoTrack)?.let { attachRemoteTrack(it) }
@@ -189,6 +204,10 @@ class WebRtcScreenSession private constructor(
         val initialWidth = if (initialLandscape) 854 else 480
         val initialHeight = if (initialLandscape) 480 else 854
         capturer!!.startCapture(initialWidth, initialHeight, 24)
+        if (Build.VERSION.SDK_INT >= 29) {
+            audioDataChannel = peer!!.createDataChannel("NEXORA_AUDIO", DataChannel.Init())
+            startPlaybackAudioCapture()
+        } else { main.post { onStatus?.invoke("Audio interno requiere Android 10 o superior; el vídeo sigue disponible.") } }
         send(JSONObject().put("type", "orientation").put("landscape", initialLandscape))
         orientationListener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(degrees: Int) {
@@ -217,6 +236,74 @@ class WebRtcScreenSession private constructor(
             }
             override fun onCreateFailure(error: String) { fail("No se pudo crear la oferta: $error") }
         }, MediaConstraints())
+    }
+
+    fun setAudioEnabled(enabled: Boolean) { audioEnabled = enabled }
+    fun setAudioVolume(volume: Float) { audioVolume = volume.coerceIn(0f, 1f) }
+
+    @androidx.annotation.RequiresApi(29)
+    private fun startPlaybackAudioCapture() {
+        try {
+            val projection = capturer?.mediaProjection ?: throw IllegalStateException("No se pudo obtener la sesión autorizada de captura.")
+            val config = AudioPlaybackCaptureConfiguration.Builder(projection)
+                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build()
+            val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(48000).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build()
+            val minSize = AudioRecord.getMinBufferSize(48000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val record = AudioRecord.Builder().setAudioFormat(format)
+                .setBufferSizeInBytes(minSize.coerceAtLeast(3840) * 2)
+                .setAudioPlaybackCaptureConfig(config).build()
+            if (record.state != AudioRecord.STATE_INITIALIZED) { record.release(); throw IllegalStateException("Android no pudo iniciar la captura de audio interno.") }
+            audioRecord = record
+            record.startRecording()
+            audioCaptureThread = Thread({
+                val pcm = ByteArray(1920)
+                while (!closed && record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                    val count = record.read(pcm, 0, pcm.size, AudioRecord.READ_BLOCKING)
+                    if (count <= 0 || !audioEnabled) continue
+                    val channel = audioDataChannel ?: continue
+                    if (channel.state() != DataChannel.State.OPEN || channel.bufferedAmount() > 65536L) continue
+                    val scaled = ByteArray(count)
+                    var i = 0
+                    while (i + 1 < count) {
+                        val sample = ((pcm[i].toInt() and 0xff) or (pcm[i + 1].toInt() shl 8)).toShort()
+                        val adjusted = (sample * audioVolume).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                        scaled[i] = adjusted.toByte()
+                        scaled[i + 1] = (adjusted.toInt() shr 8).toByte()
+                        i += 2
+                    }
+                    try { channel.send(DataChannel.Buffer(ByteBuffer.wrap(scaled), false)) } catch (_: Exception) {}
+                }
+            }, "NEXORA-AudioCapture").apply { isDaemon = true; start() }
+        } catch (error: Exception) {
+            main.post { onStatus?.invoke("Audio interno no disponible: " + (error.message ?: "permiso o app no compatible") + ". El vídeo continúa.") }
+        }
+    }
+
+    private fun attachAudioChannel(channel: DataChannel) {
+        audioDataChannel = channel
+        val minSize = AudioTrack.getMinBufferSize(48000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(48000).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setBufferSizeInBytes(minSize.coerceAtLeast(3840) * 2).setTransferMode(AudioTrack.MODE_STREAM).build()
+        audioTrack = track
+        track.play()
+        channel.registerObserver(object : DataChannel.Observer {
+            override fun onBufferedAmountChange(previousAmount: Long) {}
+            override fun onStateChange() {}
+            override fun onMessage(buffer: DataChannel.Buffer) {
+                if (buffer.binary) {
+                    val bytes = ByteArray(buffer.data.remaining())
+                    buffer.data.get(bytes)
+                    audioPlaybackExecutor.execute {
+                        try { if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.write(bytes, 0, bytes.size, AudioTrack.WRITE_BLOCKING) } catch (_: Exception) {}
+                    }
+                }
+            }
+        })
     }
 
     private fun startSignalingReader() {
@@ -337,6 +424,16 @@ class WebRtcScreenSession private constructor(
         main.removeCallbacks(disconnectCheck)
         orientationListener?.disable()
         orientationListener = null
+        try { audioRecord?.stop() } catch (_: Exception) {}
+        try { audioRecord?.release() } catch (_: Exception) {}
+        audioRecord = null
+        try { audioTrack?.pause(); audioTrack?.flush(); audioTrack?.release() } catch (_: Exception) {}
+        audioTrack = null
+        try { audioDataChannel?.close(); audioDataChannel?.dispose() } catch (_: Exception) {}
+        audioDataChannel = null
+        audioCaptureThread?.interrupt()
+        audioCaptureThread = null
+        audioPlaybackExecutor.shutdownNow()
         executor.execute {
             try { capturer?.stopCapture() } catch (_: Exception) {}
             try { capturer?.dispose() } catch (_: Exception) {}
