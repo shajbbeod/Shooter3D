@@ -241,6 +241,19 @@ class WebRtcScreenSession private constructor(
     fun setAudioEnabled(enabled: Boolean) { audioEnabled = enabled }
     fun setAudioVolume(volume: Float) { audioVolume = volume.coerceIn(0f, 1f) }
 
+    // Controles locales del receptor: no detienen ni alteran la imagen recibida.
+    fun setRemoteAudioPlaybackEnabled(enabled: Boolean) {
+        try {
+            if (enabled) audioTrack?.setVolume(remoteAudioVolume)
+            else audioTrack?.setVolume(0f)
+        } catch (_: Exception) {}
+    }
+    @Volatile private var remoteAudioVolume = 0.8f
+    fun setRemoteAudioVolume(volume: Float) {
+        remoteAudioVolume = volume.coerceIn(0f, 1f)
+        try { audioTrack?.setVolume(remoteAudioVolume) } catch (_: Exception) {}
+    }
+
     @androidx.annotation.RequiresApi(29)
     private fun startPlaybackAudioCapture() {
         try {

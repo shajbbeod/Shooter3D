@@ -75,6 +75,76 @@ class ScreenViewerActivity : Activity() {
         }
         root.addView(disconnectButton, buttonParams)
 
+        // Panel discreto del receptor: cerrado deja solo una pestaña en el borde derecho.
+        val panel = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(18, 18, 18, 18)
+            setBackgroundColor(Color.argb(238, 8, 28, 48))
+            visibility = View.GONE
+        }
+        val panelTitle = TextView(this).apply {
+            text = "CONTROLES"
+            textSize = 12f
+            setTextColor(Color.rgb(139, 210, 255))
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        panel.addView(panelTitle)
+        val audioSwitch = android.widget.Switch(this).apply {
+            text = "Audio del emisor"
+            setTextColor(Color.WHITE)
+            isChecked = true
+        }
+        panel.addView(audioSwitch)
+        val volumeLabel = TextView(this).apply {
+            text = "Volumen"
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+        }
+        panel.addView(volumeLabel)
+        val volume = android.widget.SeekBar(this).apply { max = 100; progress = 80 }
+        panel.addView(volume)
+        val stopView = TextView(this).apply {
+            text = "Desconectar"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(12, 18, 12, 8)
+            isClickable = true
+            setOnClickListener { showDisconnectAnimation("Has cerrado la visualización.") }
+        }
+        panel.addView(stopView)
+        val panelParams = FrameLayout.LayoutParams(230, FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply { rightMargin = 52 }
+        root.addView(panel, panelParams)
+        val panelHandle = TextView(this).apply {
+            text = "‹"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(20, 92, 150))
+            alpha = 0.62f
+            contentDescription = "Abrir controles de audio"
+            isClickable = true
+            isFocusable = true
+        }
+        val handleParams = FrameLayout.LayoutParams(42, 76,
+            Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply { rightMargin = 0 }
+        root.addView(panelHandle, handleParams)
+        panelHandle.setOnClickListener {
+            val opening = panel.visibility != View.VISIBLE
+            panel.visibility = if (opening) View.VISIBLE else View.GONE
+            panelHandle.text = if (opening) "›" else "‹"
+            panelHandle.alpha = if (opening) 1f else 0.62f
+        }
+        audioSwitch.setOnCheckedChangeListener { _, enabled -> session?.setRemoteAudioPlaybackEnabled(enabled) }
+        volume.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) session?.setRemoteAudioVolume(progress / 100f)
+            }
+            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {}
+        })
+
         disconnectOverlay = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 19f
